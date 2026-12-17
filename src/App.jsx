@@ -1,4 +1,4 @@
-import React, { useCallback, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Canvas } from '@react-three/fiber';
 import * as THREE from 'three';
 import {
@@ -27,13 +27,19 @@ import Office, {
 import Player from './components/Player';
 import Camera from './components/Camera';
 import { useControls } from './components/Controls';
-import Interaction, { InteractionPrompt } from './components/Interaction';
+import Interaction, {
+  InteractionPrompt,
+  createInteractionEvent,
+  resolveInteractionId,
+} from './components/Interaction';
 import Navigation from './components/Navigation';
 import HUD from './components/HUD';
 import LoadingScreen from './components/LoadingScreen';
 import MemoryWall from './components/MemoryWall';
 import Receptionist from './components/Receptionist';
 import RejoinZone from './components/RejoinZone';
+import ConferenceMeetingPanel from './components/ConferenceMeetingPanel';
+import DeskStationPanel from './components/DeskStationPanel';
 import { EMPLOYEE_PROFILE, OFFICE_ZONES } from './data/meetingData';
 import { MISSED_EVENTS } from './data/rejoinData';
 import { getRoom as getReceptionistRoom } from './services/receptionistService';
@@ -67,20 +73,37 @@ class SceneErrorBoundary extends React.Component {
 }
 
 const ZONE_ALIASES = {
-  reception: 'receptionist',
+  reception: 'receptionist-desk',
+  receptionist: 'receptionist-desk',
   conference: 'conference-room',
 };
+
+const CANONICAL_PANEL_BY_ID = {
+  'receptionist-desk': 'receptionist-desk',
+  'project-manager-desk': 'project-manager-desk',
+  'hr-desk': 'hr-desk',
+  'tech-desk': 'tech-desk',
+  'conference-room': 'conference-room',
+  'rejoin-zone': 'rejoin-zone',
+  'memory-wall': 'memory-wall',
+};
+
+function normalizeCanonicalId(rawId) {
+  if (!rawId) return null;
+  const aliased = ZONE_ALIASES[rawId] || rawId;
+  return resolveInteractionId(aliased);
+}
 
 /**
  * Maps Member 3 receptionistService roomIds to Member 1's 5-room 3D floorplan.
  * Unsupported rooms (e.g. 'annex') are intentionally omitted rather than invented.
  */
 const RECEPTION_ROOM_TARGETS = {
-  reception: { zoneId: 'receptionist', coords: [-9.9, 0, 5.3], label: 'Reception' },
+  reception: { zoneId: 'receptionist-desk', coords: [-9.9, 0, 5.3], label: 'Reception' },
   'conference-a': { zoneId: 'conference-room', coords: [-7.1, 0, -2.5], label: 'Conference Room' },
   'conference-b': { zoneId: 'conference-room', coords: [-7.1, 0, -2.5], label: 'Conference Room' },
   bullpen: { zoneId: 'rejoin-zone', coords: [0, 0, 6.5], label: 'Main Workspace' },
-  'michaels-office': { zoneId: 'office', coords: [9.0, 0, -3.2], label: 'Manager Cabin' },
+  'michaels-office': { zoneId: 'project-manager-desk', coords: [10.1, 0, -4.8], label: 'Manager Cabin' },
   'break-room': { zoneId: 'office', coords: [8.2, 0, 5.0], label: 'Break Area' },
 };
 
@@ -93,7 +116,8 @@ function formatRoomLabel(room) {
 export default function App() {
   const [screen, setScreen] = useState('landing'); // 'landing' | 'loading' | 'office'
   const [activeZone, setActiveZone] = useState('office');
-  const [activePanel, setActivePanel] = useState(null); // 'memory-wall' | 'receptionist' | 'rejoin-zone' | null
+  const [activePanel, setActivePanel] = useState(null); // one canonical panel ID at a time, or null
+  const [activeInteractionEvent, setActiveInteractionEvent] = useState(null);
   const [nearestInteractable, setNearestInteractable] = useState(null);
   const [currentRoom, setCurrentRoom] = useState(() =>
     formatRoomLabel(getRoomAt(SPAWN_POINT[0], SPAWN_POINT[2]))
@@ -121,6 +145,7 @@ export default function App() {
 
   const closePanel = useCallback(() => {
     setActivePanel(null);
+    setActiveInteractionEvent(null);
   }, []);
 
   const moveAvatarTo = useCallback((x, z) => {
@@ -131,15 +156,38 @@ export default function App() {
     return true;
   }, []);
 
+  /**
+   * Opens the panel for an interaction event or canonical ID WITHOUT teleporting
+   * the player. Only one panel can be open at a time.
+   */
+  const handleOpenInteraction = useCallback((targetOrId) => {
+    const rawId = typeof targetOrId === 'string' ? targetOrId : targetOrId?.id;
+    const canonicalId = normalizeCanonicalId(rawId);
+    if (!canonicalId) return;
+
+    const panelId = CANONICAL_PANEL_BY_ID[canonicalId];
+    if (!panelId) return;
+
+    const payload =
+      typeof targetOrId === 'object' && targetOrId !== null
+        ? createInteractionEvent({ ...targetOrId, id: canonicalId })
+        : createInteractionEvent(canonicalId);
+
+    setShowHelp(false);
+    setActiveZone(canonicalId);
+    setActiveInteractionEvent(payload);
+    setActivePanel(panelId);
+  }, []);
+
+  /**
+   * Explicit top-nav / Help jump: relocates the avatar to the zone's safe approach
+   * point (when defined) and opens its panel.
+   */
   const handleSelectZone = useCallback(
     (rawZoneId) => {
-      const zoneId = ZONE_ALIASES[rawZoneId] || rawZoneId;
+      const zoneId = normalizeCanonicalId(rawZoneId);
       const zone = OFFICE_ZONES[zoneId];
       if (!zone) return;
-
-      setShowHelp(false);
-      setActiveZone(zoneId);
-      setActivePanel(zone.panel || null);
 
       const interactionPt = getInteractionPoint(zoneId);
       const targetCoords = interactionPt?.approach || interactionPt?.position;
@@ -147,11 +195,13 @@ export default function App() {
         moveAvatarTo(targetCoords[0], targetCoords[2]);
       }
 
+      handleOpenInteraction(zoneId);
+
       if (zoneId === 'conference-room') {
-        addToast('Focused Conference Room — opening Weekly Sales Strategy timeline.', 'info');
+        addToast('Conference Room — opened live meeting interface.', 'info');
       }
     },
-    [addToast, moveAvatarTo]
+    [addToast, handleOpenInteraction, moveAvatarTo]
   );
 
   const handleReceptionNavigate = useCallback(
@@ -168,7 +218,9 @@ export default function App() {
       }
 
       setActiveZone(target.zoneId);
-      moveAvatarTo(target.coords[0], target.coords[2]);
+      const pt = getInteractionPoint(target.zoneId);
+      const coords = pt?.approach || target.coords;
+      moveAvatarTo(coords[0], coords[2]);
       addToast(`Navigated to ${target.label}.`, 'success');
     },
     [closePanel, moveAvatarTo, addToast]
@@ -177,46 +229,61 @@ export default function App() {
   const handleRejoinReturn = useCallback(() => {
     setHasRejoinedSession(true);
     setActiveZone('office');
-    const rejoinPt = getInteractionPoint('rejoin-zone')?.approach;
-    if (Array.isArray(rejoinPt)) {
-      moveAvatarTo(rejoinPt[0], rejoinPt[2]);
-    }
     addToast('Rejoined the live Scranton workspace!', 'success');
-  }, [moveAvatarTo, addToast]);
+  }, [addToast]);
 
   const isControlsDisabled = screen !== 'office' || Boolean(activePanel) || showHelp;
+
+  useEffect(() => {
+    if (screen !== 'office') return undefined;
+    const handleStationInteraction = (event) => {
+      if (isControlsDisabled) return;
+      const payload = event?.detail;
+      if (!payload?.id) return;
+      handleOpenInteraction(payload);
+    };
+    window.addEventListener('station-interaction', handleStationInteraction);
+    return () =>
+      window.removeEventListener('station-interaction', handleStationInteraction);
+  }, [screen, isControlsDisabled, handleOpenInteraction]);
 
   const { keysRef, cameraStateRef, isDragging, bindPointerHandlers, resetCamera } =
     useControls({
       disabled: isControlsDisabled,
       onInteract: () => {
-        if (nearestInteractable) {
-          handleSelectZone(nearestInteractable.id);
+        if (!isControlsDisabled && nearestInteractable) {
+          handleOpenInteraction(createInteractionEvent(nearestInteractable));
         }
       },
       onEscape: () => {
         if (showHelp) {
           setShowHelp(false);
         } else if (activePanel) {
-          setActivePanel(null);
+          closePanel();
         }
       },
     });
 
   const handleNavigateZone = useCallback(
     (rawZoneId) => {
-      const zoneId = ZONE_ALIASES[rawZoneId] || rawZoneId;
+      const zoneId = normalizeCanonicalId(rawZoneId);
       if (zoneId === 'office') {
         setShowHelp(false);
-        setActivePanel(null);
+        closePanel();
         setActiveZone('office');
         resetCamera();
         return;
       }
       handleSelectZone(zoneId);
     },
-    [handleSelectZone, resetCamera]
+    [closePanel, handleSelectZone, resetCamera]
   );
+
+  const handleToggleHelp = useCallback(() => {
+    setActivePanel(null);
+    setActiveInteractionEvent(null);
+    setShowHelp((prev) => !prev);
+  }, []);
 
   const handlePlayerMove = useCallback((x, z) => {
     const now = performance.now();
@@ -441,6 +508,7 @@ export default function App() {
                   playerPositionRef={playerPositionRef}
                   interactables={INTERACTION_POINTS}
                   activeTargetId={nearestInteractable?.id ?? null}
+                  disabled={isControlsDisabled}
                   onNearestChange={setNearestInteractable}
                 />
               </Canvas>
@@ -453,7 +521,7 @@ export default function App() {
             showHelp={showHelp}
             pendingSyncCount={pendingSyncCount}
             onNavigateZone={handleNavigateZone}
-            onToggleHelp={() => setShowHelp((prev) => !prev)}
+            onToggleHelp={handleToggleHelp}
             onExit={handleExitToLanding}
           />
 
@@ -463,23 +531,23 @@ export default function App() {
             nearbyZone={null}
             currentRoom={currentRoom}
             playerPosition={playerPosition}
-            onOpenZone={handleNavigateZone}
+            onOpenZone={handleOpenInteraction}
           />
 
           <InteractionPrompt
             target={nearestInteractable}
             visible={!activePanel && !showHelp && Boolean(nearestInteractable)}
-            onInteract={(target) => handleSelectZone(target.id)}
+            onInteract={handleOpenInteraction}
           />
 
-          {/* Member 3: AI Feature Overlays (mounted persistently, controlled via isOpen) */}
+          {/* Canonical Panel Routing (only one panel open at a time) */}
           <MemoryWall
             isOpen={activePanel === 'memory-wall'}
             onClose={closePanel}
           />
 
           <Receptionist
-            isOpen={activePanel === 'receptionist'}
+            isOpen={activePanel === 'receptionist-desk'}
             onClose={closePanel}
             onNavigate={handleReceptionNavigate}
           />
@@ -488,6 +556,24 @@ export default function App() {
             isOpen={activePanel === 'rejoin-zone'}
             onClose={closePanel}
             onReturn={handleRejoinReturn}
+          />
+
+          <ConferenceMeetingPanel
+            isOpen={activePanel === 'conference-room'}
+            onClose={closePanel}
+            onSwitchPanel={handleOpenInteraction}
+            interactionEvent={activeInteractionEvent}
+          />
+
+          <DeskStationPanel
+            stationId={activePanel}
+            isOpen={
+              activePanel === 'project-manager-desk' ||
+              activePanel === 'hr-desk' ||
+              activePanel === 'tech-desk'
+            }
+            onClose={closePanel}
+            interactionEvent={activeInteractionEvent}
           />
 
           {/* Help & Instructions Overlay */}
@@ -539,8 +625,8 @@ export default function App() {
                         <strong>Scroll Wheel</strong> — Zoom camera in and out.
                       </li>
                       <li>
-                        <kbd>E</kbd> — Interact when near Reception, Memory Wall, RE:JOIN
-                        Zone, or Conference Room.
+                        <kbd>E</kbd> — Interact when near any of the 7 branch stations
+                        (Reception, PM, HR, Tech, Conference, RE:JOIN, Memory Wall).
                       </li>
                       <li>
                         <kbd>Esc</kbd> — Close any open panel or overlay.
@@ -556,10 +642,26 @@ export default function App() {
                       <button
                         type="button"
                         className="help-station-btn"
-                        onClick={() => handleNavigateZone('receptionist')}
+                        onClick={() => handleNavigateZone('receptionist-desk')}
                       >
                         <strong>Reception Desk</strong>
                         <span>Ask Pam Beesly AI &amp; jump directly to rooms</span>
+                      </button>
+                      <button
+                        type="button"
+                        className="help-station-btn"
+                        onClick={() => handleNavigateZone('conference-room')}
+                      >
+                        <strong>Conference Room</strong>
+                        <span>Open live meeting interface &amp; room schedule</span>
+                      </button>
+                      <button
+                        type="button"
+                        className="help-station-btn"
+                        onClick={() => handleNavigateZone('rejoin-zone')}
+                      >
+                        <strong>RE:JOIN Zone</strong>
+                        <span>Catch up on missed events &amp; rejoin workspace</span>
                       </button>
                       <button
                         type="button"
@@ -572,10 +674,26 @@ export default function App() {
                       <button
                         type="button"
                         className="help-station-btn"
-                        onClick={() => handleNavigateZone('rejoin-zone')}
+                        onClick={() => handleNavigateZone('project-manager-desk')}
                       >
-                        <strong>RE:JOIN Zone</strong>
-                        <span>Catch up on missed events &amp; rejoin workspace</span>
+                        <strong>Project Manager Desk</strong>
+                        <span>Q4 targets, delivery status &amp; Maya&apos;s priorities</span>
+                      </button>
+                      <button
+                        type="button"
+                        className="help-station-btn"
+                        onClick={() => handleNavigateZone('hr-desk')}
+                      >
+                        <strong>HR Desk</strong>
+                        <span>Branch policies, onboarding &amp; holiday schedule</span>
+                      </button>
+                      <button
+                        type="button"
+                        className="help-station-btn"
+                        onClick={() => handleNavigateZone('tech-desk')}
+                      >
+                        <strong>Tech Support Desk</strong>
+                        <span>Branch WiFi, ISP diagnostics &amp; conference AV</span>
                       </button>
                     </div>
                   </div>

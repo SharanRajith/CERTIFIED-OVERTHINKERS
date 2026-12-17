@@ -128,6 +128,81 @@ export function askAI(query) {
   return { answer: best.answer };
 }
 
+export const MISSED_TOPICS = [
+  {
+    id: 'topic-1',
+    title: 'Lackawanna County Competitive Threat',
+    timeRange: '10:48 AM – 10:55 AM',
+    lead: 'stanley',
+    tag: 'Pricing Risk',
+    takeaway:
+      'Staples is offering a 15% bulk discount targeting the $340K Lackawanna County government account.',
+  },
+  {
+    id: 'topic-2',
+    title: "'The Dunder Deal' Loyalty Bundle",
+    timeRange: '10:55 AM – 11:04 AM',
+    lead: 'jim',
+    tag: 'Approved Policy',
+    takeaway:
+      'Unanimous 5–0 approval for a 10% loyalty discount on combined paper + toner orders over $1,000/month starting Jan 1, 2027.',
+  },
+  {
+    id: 'topic-3',
+    title: 'Year-End Top-20 Client Outreach',
+    timeRange: '11:05 AM – 11:15 AM',
+    lead: 'pam',
+    tag: 'Action Plan',
+    takeaway:
+      'Personalized Dunder Mifflin holiday cards with handwritten rep notes and check-in calls coordinated by Jim before Dec 21.',
+  },
+];
+
+export const MISSED_TRANSCRIPT = [
+  {
+    id: 'tr-1',
+    time: '10:48 AM',
+    speakerId: 'stanley',
+    speaker: 'Stanley Hudson',
+    line: 'Before everyone celebrates, Staples just offered 15% off bulk paper on Lackawanna County. That is a $340K annual contract.',
+  },
+  {
+    id: 'tr-2',
+    time: '10:51 AM',
+    speakerId: 'dwight',
+    speaker: 'Dwight Schrute',
+    line: 'I anticipated this. Here is a seven-page competitive breakdown. We must NOT enter a suicidal paper price war.',
+  },
+  {
+    id: 'tr-3',
+    time: '10:55 AM',
+    speakerId: 'jim',
+    speaker: 'Jim Halpert',
+    line: 'Wait—Staples does not carry our custom bond grades with toner priority. If we bundle paper and toner at 10% off over $1K/month, they cannot match it.',
+  },
+  {
+    id: 'tr-4',
+    time: '10:58 AM',
+    speakerId: 'michael',
+    speaker: 'Michael Scott',
+    line: "Genius! We will call it 'The Dunder Deal.' All in favor? Passed 5–0. Pam, make a flyer that screams synergy.",
+  },
+  {
+    id: 'tr-5',
+    time: '11:06 AM',
+    speakerId: 'pam',
+    speaker: 'Pam Beesly',
+    line: 'We should also send handwritten holiday cards and check-in calls to our top 20 clients. Jim, can you coordinate the outreach schedule by Dec 21?',
+  },
+  {
+    id: 'tr-6',
+    time: '11:14 AM',
+    speakerId: 'michael',
+    speaker: 'Michael Scott',
+    line: 'Best sales meeting in Dunder Mifflin history! Wait—did Stanley already leave?',
+  },
+];
+
 export const SUGGESTED_QUESTIONS = [
   "What did I miss?",
   "What decisions were made?",

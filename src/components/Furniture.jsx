@@ -882,3 +882,81 @@ export function Picture({ size = [0.7, 0.5], material = MAT.noteBlue, ...props }
     </group>
   )
 }
+
+/**
+ * Low-poly AI Colleague NPC with role nameplate & glowing station ring.
+ * Origin = floor (y = 0), faces +Z.
+ */
+export function AIColleague({
+  name = 'Assistant',
+  role = 'AI Colleague',
+  shirtColor = '#34495e',
+  hairColor = '#2c221e',
+  skinColor = '#f1c29b',
+  badgeColor = '#19c2b0',
+  ...props
+}) {
+  const mats = useMemo(
+    () => ({
+      shirt: new THREE.MeshStandardMaterial({ color: shirtColor, roughness: 0.65 }),
+      hair: new THREE.MeshStandardMaterial({ color: hairColor, roughness: 0.85 }),
+      skin: new THREE.MeshStandardMaterial({ color: skinColor, roughness: 0.6 }),
+      badge: new THREE.MeshStandardMaterial({
+        color: badgeColor,
+        emissive: badgeColor,
+        emissiveIntensity: 0.7,
+        roughness: 0.3,
+      }),
+      ring: new THREE.MeshBasicMaterial({
+        color: badgeColor,
+        transparent: true,
+        opacity: 0.65,
+      }),
+    }),
+    [shirtColor, hairColor, skinColor, badgeColor],
+  )
+
+  return (
+    <group name={`npc:${name.toLowerCase()}`} {...props}>
+      {/* Floor presence ring */}
+      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.014, 0]} material={mats.ring}>
+        <ringGeometry args={[0.38, 0.48, 28]} />
+      </mesh>
+
+      {/* Legs */}
+      <Box position={[-0.1, 0.28, 0]} size={[0.14, 0.56, 0.16]} material={MAT.black} />
+      <Box position={[0.1, 0.28, 0]} size={[0.14, 0.56, 0.16]} material={MAT.black} />
+
+      {/* Torso + collar + glowing AI badge */}
+      <Box position={[0, 0.86, 0]} size={[0.44, 0.6, 0.24]} material={mats.shirt} />
+      <Box position={[0, 1.07, 0.125]} size={[0.16, 0.14, 0.015]} material={MAT.white} shadow={false} />
+      <Box position={[0.12, 0.96, 0.128]} size={[0.09, 0.11, 0.016]} material={mats.badge} shadow={false} />
+
+      {/* Arms */}
+      <Box position={[-0.29, 0.85, 0]} size={[0.12, 0.48, 0.14]} material={mats.shirt} />
+      <Box position={[0.29, 0.85, 0]} size={[0.12, 0.48, 0.14]} material={mats.shirt} />
+
+      {/* Head + Hair */}
+      <mesh geometry={GEO.sphere} material={mats.skin} position={[0, 1.38, 0]} scale={[0.38, 0.4, 0.38]} castShadow />
+      <Box position={[0, 1.53, -0.02]} size={[0.34, 0.14, 0.34]} material={mats.hair} />
+
+      {/* Double-sided Station Nameplate */}
+      <Box position={[0, 2.02, 0]} size={[1.18, 0.38, 0.03]} material={MAT.darkMetal} shadow={false} />
+      <Sign
+        text={`${name.toUpperCase()}\n${role}`}
+        size={[1.12, 0.34]}
+        position={[0, 2.02, 0.018]}
+        fg="#ffffff"
+        bg="#10203d"
+      />
+      <Sign
+        text={`${name.toUpperCase()}\n${role}`}
+        size={[1.12, 0.34]}
+        position={[0, 2.02, -0.018]}
+        rotation={[0, Math.PI, 0]}
+        fg="#ffffff"
+        bg="#10203d"
+      />
+    </group>
+  )
+}

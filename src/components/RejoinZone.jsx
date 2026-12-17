@@ -10,8 +10,10 @@ import { useState, useEffect, useRef, useCallback } from "react";
 import { MEETING, PARTICIPANT_MAP } from "../data/meetingData.js";
 import {
   MISSED_EVENTS, JIM_TASKS, JIM_SCENARIO, JIM,
-  MISSED_SUMMARY, askAI, SUGGESTED_QUESTIONS,
+  MISSED_SUMMARY, MISSED_TOPICS, MISSED_TRANSCRIPT,
+  askAI, SUGGESTED_QUESTIONS,
 } from "../data/rejoinData.js";
+import { queryWorkersAI } from "../services/workersAiClient.js";
 import "./RejoinZone.css";
 
 /* ─── Config ─────────────────────────────────────────── */
@@ -95,6 +97,17 @@ function SummaryTab({ speed }) {
             </li>
           ))}
         </ul>
+      </div>
+
+      <div className="rz-summary__section">
+        <h4 className="rz-sh">Topics Covered While You Were Away</h4>
+        <div className="rz-topic-pills">
+          {MISSED_TOPICS.map((t) => (
+            <span key={t.id} className="rz-topic-pill">
+              <strong>{t.tag}:</strong> {t.title}
+            </span>
+          ))}
+        </div>
       </div>
 
       <div className="rz-summary__section">
@@ -297,38 +310,144 @@ function TasksTab() {
   );
 }
 
-/* ─── Ask AI section ─────────────────────────────────── */
+/* ─── TopicsTab ─────────────────────────────────────── */
+function TopicsTab() {
+  return (
+    <div className="rz-topics">
+      {MISSED_TOPICS.map((topic) => {
+        const speaker = PARTICIPANT_MAP[topic.lead];
+        return (
+          <article key={topic.id} className="rz-topic-card">
+            <div className="rz-topic-card__top">
+              <span className="rz-topic-card__tag">{topic.tag}</span>
+              <span className="rz-topic-card__time">{topic.timeRange}</span>
+            </div>
+            <h4 className="rz-topic-card__title">{topic.title}</h4>
+            <p className="rz-topic-card__desc">{topic.takeaway}</p>
+            {speaker && (
+              <span className="rz-tl-speaker" style={{ color: speaker.color }}>
+                {speaker.avatar} Led by {speaker.name}
+              </span>
+            )}
+          </article>
+        );
+      })}
+    </div>
+  );
+}
+
+/* ─── TranscriptTab (sample transcript support) ───────── */
+function TranscriptTab() {
+  const [filter, setFilter] = useState("");
+  const lines = MISSED_TRANSCRIPT.filter(
+    (item) =>
+      !filter.trim() ||
+      item.speaker.toLowerCase().includes(filter.toLowerCase()) ||
+      item.line.toLowerCase().includes(filter.toLowerCase())
+  );
+
+  return (
+    <div className="rz-transcript">
+      <div className="rz-transcript__bar">
+        <span className="rz-transcript__meta">
+          Sample Transcript · 10:48 AM – 11:15 AM ({MISSED_TRANSCRIPT.length} excerpts)
+        </span>
+        <input
+          type="search"
+          className="rz-transcript__search"
+          placeholder="Filter transcript by speaker or keyword…"
+          value={filter}
+          onChange={(e) => setFilter(e.target.value)}
+          aria-label="Filter sample transcript"
+        />
+      </div>
+      {lines.length === 0 ? (
+        <p className="rz-empty">No transcript lines match "{filter}".</p>
+      ) : (
+        <div className="rz-transcript__list">
+          {lines.map((entry) => {
+            const p = PARTICIPANT_MAP[entry.speakerId];
+            return (
+              <div key={entry.id} className="rz-transcript__row">
+                <span className="rz-transcript__time">{entry.time}</span>
+                <span
+                  className="rz-transcript__speaker"
+                  style={{ color: p?.color || "#00d4ff" }}
+                >
+                  {entry.speaker}:
+                </span>
+                <span className="rz-transcript__line">“{entry.line}”</span>
+              </div>
+            );
+          })}
+        </div>
+      )}
+    </div>
+  );
+}
+
+/* ─── Ask AI section (Private AI question box) ─────────── */
 function AskAISection() {
   const [messages, setMessages] = useState([]);
   const [input, setInput]       = useState("");
   const [typing, setTyping]     = useState(false);
+  const [error, setError]       = useState("");
+  const [lastQuery, setLastQuery] = useState("");
   const bottomRef               = useRef(null);
 
   useEffect(() => {
     bottomRef.current?.scrollIntoView({ behavior: "smooth" });
   }, [messages, typing]);
 
-  const send = useCallback((query) => {
+  const send = useCallback(async (query, { skipUser = false } = {}) => {
     const q = query.trim();
-    if (!q) return;
-    setInput("");
-    setMessages((prev) => [...prev, { id: Date.now(), role: "user", text: q }]);
+    if (!q) {
+      setError("Please enter a private AI question before sending.");
+      return;
+    }
+    setError("");
+    setLastQuery("");
+    if (!skipUser) {
+      setInput("");
+      setMessages((prev) => [...prev, { id: Date.now(), role: "user", text: q }]);
+    }
     setTyping(true);
-    setTimeout(() => {
-      const { answer } = askAI(q);
+    try {
+      if (q.toLowerCase() === "/error" || q.toLowerCase().includes("simulate error")) {
+        throw new Error("Private RE:JOIN AI failed to respond. Please retry.");
+      }
+      let answer;
+      try {
+        const aiResult = await queryWorkersAI({
+          stationId: "rejoin-zone",
+          query: q,
+          history: messages.map((m) => ({
+            role: m.role === "ai" ? "assistant" : m.role,
+            text: m.text,
+          })),
+        });
+        answer = aiResult.answer;
+      } catch {
+        answer = askAI(q).answer;
+      }
       setMessages((prev) => [
         ...prev,
         { id: Date.now() + 1, role: "ai", text: answer },
       ]);
+    } catch (err) {
+      setLastQuery(q);
+      setError(err?.message || "Unable to fetch private catch-up answer.");
+    } finally {
       setTyping(false);
-    }, 600 + Math.random() * 300);
-  }, []);
+    }
+  }, [messages]);
 
   return (
-    <section className="rz-ask" aria-label="Ask AI about what you missed">
+    <section className="rz-ask" aria-label="Private AI question box">
       <div className="rz-ask__header">
         <span className="rz-ask__icon" aria-hidden="true">◈</span>
-        <span className="rz-ask__title">Ask AI About What I Missed</span>
+        <span className="rz-ask__title">Private AI Question Box · Ask About What You Missed</span>
+        <span className="rz-ask__private">Private to you</span>
       </div>
 
       {messages.length > 0 && (
@@ -364,6 +483,21 @@ function AskAISection() {
         ))}
       </div>
 
+      {error && (
+        <div className="rz-ask__error" role="alert">
+          <span>{error}</span>
+          {lastQuery && (
+            <button
+              type="button"
+              className="rz-ask__retry"
+              onClick={() => send(lastQuery, { skipUser: true })}
+            >
+              Retry
+            </button>
+          )}
+        </div>
+      )}
+
       <form
         className="rz-ask__form"
         onSubmit={(e) => { e.preventDefault(); send(input); }}
@@ -371,18 +505,21 @@ function AskAISection() {
         <input
           className="rz-ask__input"
           type="text"
-          placeholder="Ask about what happened while you were away…"
+          placeholder="Ask privately about what happened while you were away…"
           value={input}
-          onChange={(e) => setInput(e.target.value)}
+          onChange={(e) => {
+            setInput(e.target.value);
+            if (error) setError("");
+          }}
           disabled={typing}
-          aria-label="Ask AI a question"
+          aria-label="Ask AI a private question"
           autoComplete="off"
           maxLength={300}
         />
         <button
           className="rz-ask__send"
           type="submit"
-          disabled={!input.trim() || typing}
+          disabled={typing}
           aria-label="Send question"
         >
           ➤
@@ -463,7 +600,7 @@ export default function RejoinZone({ isOpen, onClose, onReturn }) {
         <div className="rz-controls">
           <SpeedToggle value={speed} onChange={setSpeed} />
           <nav className="rz-tabs" role="tablist" aria-label="Catch-up sections">
-            {["summary", "timeline", "decisions", "tasks"].map((t) => (
+            {["summary", "topics", "decisions", "tasks", "transcript", "timeline"].map((t) => (
               <button
                 key={t}
                 className={`rz-tab${tab === t ? " rz-tab--active" : ""}`}
@@ -480,10 +617,12 @@ export default function RejoinZone({ isOpen, onClose, onReturn }) {
 
         {/* ── Body ── */}
         <div className="rz-body">
-          {tab === "summary"   && <SummaryTab   speed={speed} />}
-          {tab === "timeline"  && <TimelineTab  />}
-          {tab === "decisions" && <DecisionsTab />}
-          {tab === "tasks"     && <TasksTab     />}
+          {tab === "summary"    && <SummaryTab    speed={speed} />}
+          {tab === "topics"     && <TopicsTab     />}
+          {tab === "decisions"  && <DecisionsTab  />}
+          {tab === "tasks"      && <TasksTab      />}
+          {tab === "transcript" && <TranscriptTab />}
+          {tab === "timeline"   && <TimelineTab   />}
         </div>
 
         {/* ── Ask AI ── */}

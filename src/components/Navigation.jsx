@@ -4,6 +4,7 @@ import {
   Brain,
   Headphones,
   Sparkles,
+  Video,
   HelpCircle,
   LogOut,
 } from 'lucide-react';
@@ -33,11 +34,20 @@ export default function Navigation({
       onClick: () => onNavigateZone?.('memory-wall'),
     },
     {
-      id: 'receptionist',
+      id: 'receptionist-desk',
       label: 'Reception',
       icon: Headphones,
-      isActive: activePanel === 'receptionist' || activeZone === 'receptionist',
-      onClick: () => onNavigateZone?.('receptionist'),
+      isActive:
+        activePanel === 'receptionist-desk' || activeZone === 'receptionist-desk',
+      onClick: () => onNavigateZone?.('receptionist-desk'),
+    },
+    {
+      id: 'conference-room',
+      label: 'Conference',
+      icon: Video,
+      isActive:
+        activePanel === 'conference-room' || activeZone === 'conference-room',
+      onClick: () => onNavigateZone?.('conference-room'),
     },
     {
       id: 'rejoin-zone',

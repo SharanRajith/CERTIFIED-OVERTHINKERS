@@ -36,7 +36,7 @@ export default function Navigation({
       id: 'receptionist',
       label: 'Reception',
       icon: Headphones,
-      isActive: activePanel === 'reception' || activeZone === 'receptionist',
+      isActive: activePanel === 'receptionist' || activeZone === 'receptionist',
       onClick: () => onNavigateZone?.('receptionist'),
     },
     {

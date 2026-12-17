@@ -15,7 +15,7 @@
  *   INTERACTION_ANCHORS       { id: { room, local:[x,y,z], approach:[x,y,z], radius, description } }
  */
 import {
-  MAT, Box, Cyl, Sign,
+  MAT, GEO, Box, Cyl, Sign, LogoSign,
   ReceptionDesk, Computer, Phone, Mug, OfficeChair, Chair, Sofa, CoffeeTable, Plant, TrashBin,
   WallClock, Picture, DeskPod, Workstation, Cabinet, Copier, PaperBoxes, WaterCooler,
   MeetingTable, Whiteboard, ProjectorScreen, Projector, Bookshelf,
@@ -133,14 +133,21 @@ export function Reception(props) {
   return (
     <group name="room:reception" userData={{ roomId: 'reception' }} {...props}>
       {/* branded feature wall behind the receptionist */}
-      <Box position={[0.5, 1.85, -4.9]} size={[4.4, 1.5, 0.04]} material={MAT.wallAccent} />
-      <Sign
-        text={'DUNDER MIFFLIN\nPaper Company, Inc. · Scranton Branch'}
-        size={[3.9, 1.1]}
-        position={[0.5, 1.85, -4.875]}
-        fg="#ffffff"
-        bg="#1f3a68"
-      />
+      <Box position={[0.5, 1.45, -4.9]} size={[5.0, 2.5, 0.04]} material={MAT.woodDark} />
+      {[-1.9, -0.95, 0, 0.95, 1.9, 2.85].map((x) => (
+        <Box key={x} position={[x + 0.02, 1.45, -4.875]} size={[0.025, 2.5, 0.012]} material={MAT.black} shadow={false} />
+      ))}
+      <LogoSign position={[0.5, 1.9, -4.88]} width={3.9} />
+      {/* soft wall-washer glows from the ceiling above the sign */}
+      {[-0.9, 1.9].map((x) => (
+        <group key={x}>
+          <Box position={[x, 2.7, -4.8]} size={[0.5, 0.05, 0.12]} material={MAT.darkMetal} shadow={false} />
+          <mesh geometry={GEO.plane} material={MAT.wallWasher} position={[x, 2.35, -4.855]} scale={[0.9, 0.7, 1]} />
+        </group>
+      ))}
+      {/* entrance rug in front of the reception counter */}
+      <Box position={[0.5, 0.009, 1.2]} size={[3.2, 0.012, 2.0]} material={MAT.rug} shadow={false} />
+      <Box position={[0.5, 0.005, 1.2]} size={[3.4, 0.01, 2.2]} material={MAT.yellow} shadow={false} />
 
       {/* reception desk + receptionist workstation */}
       <ReceptionDesk position={[0.5, 0, -1.2]} />
@@ -150,7 +157,7 @@ export function Reception(props) {
       <Cyl position={[-0.5, 1.23, -0.68]} size={[0.14, 0.14, 0.14]} material={MAT.waterBlue} shadow={false} />
       <Box position={[0.9, 1.185, -0.7]} size={[0.25, 0.01, 0.18]} material={MAT.paper} shadow={false} />
       <OfficeChair position={[0.6, 0, -2.1]} />
-      <TrashBin position={[1.7, 0.18, -2.3]} />
+      <TrashBin position={[1.7, 0, -2.3]} />
 
       {/* waiting area along the west wall */}
       <Sofa position={[-3.9, 0, -1.0]} rotation={[0, HALF_PI, 0]} width={2} />
@@ -249,8 +256,8 @@ export function Workspace(props) {
       <Plant position={[-6.0, 0, 9.4]} />
       <Plant position={[6.0, 0, 9.4]} />
       <Plant position={[6.0, 0, -4.2]} />
-      <TrashBin position={[-1.0, 0.18, -4.0]} />
-      <TrashBin position={[0.4, 0.18, 1.3]} />
+      <TrashBin position={[-1.0, 0, -4.0]} />
+      <TrashBin position={[0.4, 0, 1.3]} />
     </group>
   )
 }
@@ -321,7 +328,7 @@ export function ManagerCabin(props) {
       <Plant position={[-3.5, 0, -4.4]} />
       <Plant position={[3.5, 0, 4.4]} />
       <Plant position={[-3.5, 0, 4.4]} scale={0.8} />
-      <TrashBin position={[1.4, 0.18, 1.6]} />
+      <TrashBin position={[1.4, 0, 1.6]} />
 
       {/* door sign above the cabin door (workspace side) */}
       <Sign text="REGIONAL MANAGER" size={[1.1, 0.26]} position={[-4.09, 2.45, 3.3]} rotation={[0, -HALF_PI, 0]} />
@@ -357,7 +364,7 @@ export function BreakArea(props) {
       <ChairsAround x={0.8} z={3.0} count={3} />
 
       <Plant position={[-3.5, 0, 4.4]} />
-      <TrashBin position={[2.9, 0.18, 3.0]} />
+      <TrashBin position={[2.9, 0, 3.0]} />
 
       {/* sign on the workspace side of the wall next to the opening */}
       <Sign text="BREAK ROOM" size={[1.1, 0.28]} position={[-4.09, 1.75, -3.75]} rotation={[0, -HALF_PI, 0]} />

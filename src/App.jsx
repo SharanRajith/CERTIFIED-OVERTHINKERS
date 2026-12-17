@@ -1,4 +1,4 @@
-import React, { useCallback, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useRef, useState } from 'react';
 import { Canvas } from '@react-three/fiber';
 import * as THREE from 'three';
 import {
@@ -20,6 +20,7 @@ import Office, {
   COLLIDERS,
   OFFICE_BOUNDS,
   INTERACTION_POINTS,
+  collides,
   getRoomAt,
   getInteractionPoint,
 } from './scenes/Office';
@@ -33,12 +34,9 @@ import LoadingScreen from './components/LoadingScreen';
 import MemoryWall from './components/MemoryWall';
 import Receptionist from './components/Receptionist';
 import RejoinZone from './components/RejoinZone';
-import {
-  EMPLOYEE_PROFILE,
-  MEMORY_WALL_ITEMS,
-  OFFICE_ZONES,
-  REJOIN_MEETINGS,
-} from './data/meetingData';
+import { EMPLOYEE_PROFILE, OFFICE_ZONES } from './data/meetingData';
+import { MISSED_EVENTS } from './data/rejoinData';
+import { getRoom as getReceptionistRoom } from './services/receptionistService';
 
 class SceneErrorBoundary extends React.Component {
   constructor(props) {
@@ -73,6 +71,19 @@ const ZONE_ALIASES = {
   conference: 'conference-room',
 };
 
+/**
+ * Maps Member 3 receptionistService roomIds to Member 1's 5-room 3D floorplan.
+ * Unsupported rooms (e.g. 'annex') are intentionally omitted rather than invented.
+ */
+const RECEPTION_ROOM_TARGETS = {
+  reception: { zoneId: 'receptionist', coords: [-9.9, 0, 5.3], label: 'Reception' },
+  'conference-a': { zoneId: 'conference-room', coords: [-7.1, 0, -2.5], label: 'Conference Room' },
+  'conference-b': { zoneId: 'conference-room', coords: [-7.1, 0, -2.5], label: 'Conference Room' },
+  bullpen: { zoneId: 'rejoin-zone', coords: [0, 0, 6.5], label: 'Main Workspace' },
+  'michaels-office': { zoneId: 'office', coords: [9.0, 0, -3.2], label: 'Manager Cabin' },
+  'break-room': { zoneId: 'office', coords: [8.2, 0, 5.0], label: 'Break Area' },
+};
+
 function formatRoomLabel(room) {
   if (!room) return 'Virtual Branch';
   if (typeof room === 'string') return room;
@@ -82,17 +93,14 @@ function formatRoomLabel(room) {
 export default function App() {
   const [screen, setScreen] = useState('landing'); // 'landing' | 'loading' | 'office'
   const [activeZone, setActiveZone] = useState('office');
-  const [activePanel, setActivePanel] = useState(null);
+  const [activePanel, setActivePanel] = useState(null); // 'memory-wall' | 'receptionist' | 'rejoin-zone' | null
   const [nearestInteractable, setNearestInteractable] = useState(null);
   const [currentRoom, setCurrentRoom] = useState(() =>
     formatRoomLabel(getRoomAt(SPAWN_POINT[0], SPAWN_POINT[2]))
   );
   const [playerPosition, setPlayerPosition] = useState(SPAWN_POINT);
   const [showHelp, setShowHelp] = useState(false);
-
-  const [memories, setMemories] = useState(MEMORY_WALL_ITEMS);
-  const [meetings, setMeetings] = useState(REJOIN_MEETINGS);
-  const [caughtUpIds, setCaughtUpIds] = useState([]);
+  const [hasRejoinedSession, setHasRejoinedSession] = useState(false);
   const [toasts, setToasts] = useState([]);
 
   // Shared 3D player position ref for Member 2's Player, Camera & Interaction
@@ -111,10 +119,17 @@ export default function App() {
     setToasts((prev) => prev.filter((t) => t.id !== id));
   }, []);
 
-  const pendingSyncCount = useMemo(
-    () => meetings.filter((m) => !caughtUpIds.includes(m.id)).length,
-    [meetings, caughtUpIds]
-  );
+  const closePanel = useCallback(() => {
+    setActivePanel(null);
+  }, []);
+
+  const moveAvatarTo = useCallback((x, z) => {
+    if (collides(x, z, 0.3)) return false;
+    playerPositionRef.current.set(x, 0, z);
+    setPlayerPosition([Number(x.toFixed(2)), 0, Number(z.toFixed(2))]);
+    setCurrentRoom(formatRoomLabel(getRoomAt(x, z)));
+    return true;
+  }, []);
 
   const handleSelectZone = useCallback(
     (rawZoneId) => {
@@ -129,21 +144,45 @@ export default function App() {
       const interactionPt = getInteractionPoint(zoneId);
       const targetCoords = interactionPt?.approach || interactionPt?.position;
       if (Array.isArray(targetCoords) && targetCoords.length >= 3) {
-        playerPositionRef.current.set(targetCoords[0], 0, targetCoords[2]);
-        setPlayerPosition([
-          Number(targetCoords[0].toFixed(2)),
-          0,
-          Number(targetCoords[2].toFixed(2)),
-        ]);
-        setCurrentRoom(formatRoomLabel(getRoomAt(targetCoords[0], targetCoords[2])));
+        moveAvatarTo(targetCoords[0], targetCoords[2]);
       }
 
       if (zoneId === 'conference-room') {
-        addToast('Focused Conference Room — opening RE:JOIN sync briefs.', 'info');
+        addToast('Focused Conference Room — opening Weekly Sales Strategy timeline.', 'info');
       }
     },
-    [addToast]
+    [addToast, moveAvatarTo]
   );
+
+  const handleReceptionNavigate = useCallback(
+    (roomId) => {
+      closePanel();
+      const target = RECEPTION_ROOM_TARGETS[roomId];
+      if (!target) {
+        const roomMeta = getReceptionistRoom(roomId);
+        addToast(
+          `${roomMeta?.name || roomId} is not modeled in this 5-room 3D floorplan yet.`,
+          'warning'
+        );
+        return;
+      }
+
+      setActiveZone(target.zoneId);
+      moveAvatarTo(target.coords[0], target.coords[2]);
+      addToast(`Navigated to ${target.label}.`, 'success');
+    },
+    [closePanel, moveAvatarTo, addToast]
+  );
+
+  const handleRejoinReturn = useCallback(() => {
+    setHasRejoinedSession(true);
+    setActiveZone('office');
+    const rejoinPt = getInteractionPoint('rejoin-zone')?.approach;
+    if (Array.isArray(rejoinPt)) {
+      moveAvatarTo(rejoinPt[0], rejoinPt[2]);
+    }
+    addToast('Rejoined the live Scranton workspace!', 'success');
+  }, [moveAvatarTo, addToast]);
 
   const isControlsDisabled = screen !== 'office' || Boolean(activePanel) || showHelp;
 
@@ -219,64 +258,7 @@ export default function App() {
     setScreen('landing');
   }, [resetCamera]);
 
-  const handleAddMemory = useCallback((newMemory) => {
-    setMemories((prev) => [newMemory, ...prev]);
-  }, []);
-
-  const handleTogglePin = useCallback((memoryId) => {
-    setMemories((prev) =>
-      prev.map((item) =>
-        item.id === memoryId ? { ...item, pinned: !item.pinned } : item
-      )
-    );
-  }, []);
-
-  const handleMarkCaughtUp = useCallback((meetingId) => {
-    setCaughtUpIds((prev) =>
-      prev.includes(meetingId) ? prev : [...prev, meetingId]
-    );
-  }, []);
-
-  const handleToggleActionItem = useCallback((meetingId, actionId) => {
-    setMeetings((prev) =>
-      prev.map((mtg) =>
-        mtg.id !== meetingId
-          ? mtg
-          : {
-              ...mtg,
-              actionItems: mtg.actionItems.map((act) =>
-                act.id === actionId ? { ...act, done: !act.done } : act
-              ),
-            }
-      )
-    );
-  }, []);
-
-  const handlePinBriefToMemory = useCallback(
-    (meeting) => {
-      const alreadyExists = memories.some(
-        (m) => m.title === `Recap: ${meeting.title}`
-      );
-      if (alreadyExists) {
-        addToast('This meeting brief is already pinned on the Memory Wall.', 'info');
-        return;
-      }
-
-      handleAddMemory({
-        id: `mem-${Date.now()}`,
-        title: `Recap: ${meeting.title}`,
-        category: 'Decision',
-        author: 'RE:JOIN AI + Michael Scott',
-        date: 'Just now',
-        tags: ['Meeting Recap', meeting.room],
-        pinned: true,
-        summary: meeting.aiSummary,
-        impact: meeting.keyDecisions[0] || 'Synced from RE:JOIN Zone.',
-      });
-      addToast(`Pinned "${meeting.title}" to the Memory Wall.`, 'success');
-    },
-    [memories, handleAddMemory, addToast]
-  );
+  const pendingSyncCount = hasRejoinedSession ? 0 : MISSED_EVENTS.length;
 
   return (
     <div className="app-root">
@@ -313,7 +295,7 @@ export default function App() {
                   Step into an interactive 3D Scranton branch where spatial presence
                   meets instant AI meeting re-entry. Walk the floor, check in with Pam
                   at Reception, explore institutional decisions on the Memory Wall, and
-                  catch up on missed meetings in 30 seconds.
+                  catch up on missed meetings in seconds.
                 </p>
 
                 <div className="landing-cta-row">
@@ -335,15 +317,15 @@ export default function App() {
                 <div className="landing-pillars">
                   <div className="pillar-card">
                     <strong>Pam AI Reception</strong>
-                    <span>Live visitor queue &amp; instant branch routing</span>
+                    <span>Conversational office guide &amp; 3D room routing</span>
                   </div>
                   <div className="pillar-card">
                     <strong>Memory Wall</strong>
-                    <span>Searchable Q4 decisions &amp; cultural lore</span>
+                    <span>Searchable meeting timeline, decisions &amp; tasks</span>
                   </div>
                   <div className="pillar-card">
                     <strong>RE:JOIN AI Pod</strong>
-                    <span>30-sec catch-ups when rejoining mid-meeting</span>
+                    <span>Catch up on missed discussions &amp; rejoin live</span>
                   </div>
                 </div>
               </section>
@@ -370,11 +352,11 @@ export default function App() {
                 <div className="employee-card__metrics">
                   <div className="metric-tile">
                     <span>Branch Status</span>
-                    <strong>5 / 6 Teammates Online</strong>
+                    <strong>5 / 5 Rooms Online</strong>
                   </div>
                   <div className="metric-tile">
-                    <span>Pending RE:JOIN Briefs</span>
-                    <strong>{pendingSyncCount} Meetings Ready</strong>
+                    <span>RE:JOIN Catch-Up</span>
+                    <strong>{pendingSyncCount} Missed Events</strong>
                   </div>
                   <div className="metric-tile">
                     <span>Assigned Location</span>
@@ -382,7 +364,7 @@ export default function App() {
                   </div>
                   <div className="metric-tile">
                     <span>Next Live Event</span>
-                    <strong>1:30 PM Client Pitch</strong>
+                    <strong>2:00 PM Reviews</strong>
                   </div>
                 </div>
 
@@ -424,12 +406,13 @@ export default function App() {
               >
                 <color attach="background" args={['#091124']} />
 
-                {/* Member 1: 3D Office Environment (ground, rooms, furniture, lighting) */}
+                {/* Member 1: 3D Office Environment (ground, rooms, furniture, lighting, textures) */}
                 <Office
                   cutaway
                   showCeilingLights
                   withLighting
                   shadows
+                  reflections
                   showInteractionMarkers={false}
                 />
 
@@ -489,49 +472,23 @@ export default function App() {
             onInteract={(target) => handleSelectZone(target.id)}
           />
 
-          {/* Feature Panels */}
-          {activePanel === 'memory-wall' ? (
-            <div className="panel-backdrop" onClick={() => setActivePanel(null)}>
-              <div className="panel-slot" onClick={(e) => e.stopPropagation()}>
-                <MemoryWall
-                  memories={memories}
-                  onAddMemory={handleAddMemory}
-                  onTogglePin={handleTogglePin}
-                  onClose={() => setActivePanel(null)}
-                  onNotify={addToast}
-                />
-              </div>
-            </div>
-          ) : null}
+          {/* Member 3: AI Feature Overlays (mounted persistently, controlled via isOpen) */}
+          <MemoryWall
+            isOpen={activePanel === 'memory-wall'}
+            onClose={closePanel}
+          />
 
-          {activePanel === 'reception' ? (
-            <div className="panel-backdrop" onClick={() => setActivePanel(null)}>
-              <div className="panel-slot" onClick={(e) => e.stopPropagation()}>
-                <Receptionist
-                  pendingSyncCount={pendingSyncCount}
-                  onNavigateZone={handleNavigateZone}
-                  onClose={() => setActivePanel(null)}
-                  onNotify={addToast}
-                />
-              </div>
-            </div>
-          ) : null}
+          <Receptionist
+            isOpen={activePanel === 'receptionist'}
+            onClose={closePanel}
+            onNavigate={handleReceptionNavigate}
+          />
 
-          {activePanel === 'rejoin-zone' ? (
-            <div className="panel-backdrop" onClick={() => setActivePanel(null)}>
-              <div className="panel-slot panel-slot--wide" onClick={(e) => e.stopPropagation()}>
-                <RejoinZone
-                  meetings={meetings}
-                  caughtUpIds={caughtUpIds}
-                  onMarkCaughtUp={handleMarkCaughtUp}
-                  onToggleActionItem={handleToggleActionItem}
-                  onPinBriefToMemory={handlePinBriefToMemory}
-                  onClose={() => setActivePanel(null)}
-                  onNotify={addToast}
-                />
-              </div>
-            </div>
-          ) : null}
+          <RejoinZone
+            isOpen={activePanel === 'rejoin-zone'}
+            onClose={closePanel}
+            onReturn={handleRejoinReturn}
+          />
 
           {/* Help & Instructions Overlay */}
           {showHelp ? (
@@ -602,7 +559,7 @@ export default function App() {
                         onClick={() => handleNavigateZone('receptionist')}
                       >
                         <strong>Reception Desk</strong>
-                        <span>Ask Pam Beesly AI, view visitors &amp; staff status</span>
+                        <span>Ask Pam Beesly AI &amp; jump directly to rooms</span>
                       </button>
                       <button
                         type="button"
@@ -610,7 +567,7 @@ export default function App() {
                         onClick={() => handleNavigateZone('memory-wall')}
                       >
                         <strong>Memory Wall</strong>
-                        <span>Search &amp; pin Q4 branch decisions and lore</span>
+                        <span>Browse meeting timeline, decisions &amp; tasks</span>
                       </button>
                       <button
                         type="button"
@@ -618,7 +575,7 @@ export default function App() {
                         onClick={() => handleNavigateZone('rejoin-zone')}
                       >
                         <strong>RE:JOIN Zone</strong>
-                        <span>30-sec AI catch-up briefs &amp; action items</span>
+                        <span>Catch up on missed events &amp; rejoin workspace</span>
                       </button>
                     </div>
                   </div>

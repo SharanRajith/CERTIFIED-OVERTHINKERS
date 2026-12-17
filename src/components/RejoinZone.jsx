@@ -1,227 +1,513 @@
-import React, { useState } from 'react';
+/**
+ * RejoinZone.jsx — RE:JOIN AI · Dunder Mifflinverse
+ *
+ * Prop contract (Member 4):
+ *   isOpen    {boolean}   — show/hide the panel
+ *   onClose   {function}  — called on close / Escape / backdrop click
+ *   onReturn  {function}  — optional: called when user clicks "REJOIN THE WORKSPACE"
+ */
+import { useState, useEffect, useRef, useCallback } from "react";
+import { MEETING, PARTICIPANT_MAP } from "../data/meetingData.js";
 import {
-  Sparkles,
-  CheckCircle2,
-  Circle,
-  Clock,
-  Users,
-  Pin,
-  Zap,
-  MessageSquareQuote,
-  X,
-} from 'lucide-react';
+  MISSED_EVENTS, JIM_TASKS, JIM_SCENARIO, JIM,
+  MISSED_SUMMARY, askAI, SUGGESTED_QUESTIONS,
+} from "../data/rejoinData.js";
+import "./RejoinZone.css";
 
-export default function RejoinZone({
-  meetings = [],
-  caughtUpIds = [],
-  onMarkCaughtUp,
-  onToggleActionItem,
-  onPinBriefToMemory,
-  onClose,
-  onNotify,
-}) {
-  const [selectedId, setSelectedId] = useState(meetings[0]?.id || null);
-  const [isSynthesizing, setIsSynthesizing] = useState(false);
+/* ─── Config ─────────────────────────────────────────── */
+const TYPE_COLOR = {
+  start:      "#64748b",
+  end:        "#64748b",
+  discussion: "#00d4ff",
+  decision:   "#a855f7",
+  task:       "#00ff9d",
+};
 
-  const selectedMeeting =
-    meetings.find((m) => m.id === selectedId) || meetings[0] || null;
-  const isCaughtUp = selectedMeeting
-    ? caughtUpIds.includes(selectedMeeting.id)
-    : false;
+const TYPE_ICON = {
+  start:      "▶",
+  end:        "■",
+  discussion: "◉",
+  decision:   "⚡",
+  task:       "✓",
+};
 
-  const handleInstantRejoin = () => {
-    if (!selectedMeeting) return;
-    setIsSynthesizing(true);
-    setTimeout(() => {
-      setIsSynthesizing(false);
-      onMarkCaughtUp?.(selectedMeeting.id);
-      onNotify?.(
-        `Caught up on "${selectedMeeting.title}". You're ready to rejoin live!`,
-        'success'
-      );
-    }, 550);
-  };
+const STATUS_COLOR = {
+  pending:       "#ffb800",
+  "in-progress": "#00d4ff",
+  completed:     "#00ff9d",
+};
 
-  const handlePinSummary = () => {
-    if (!selectedMeeting) return;
-    onPinBriefToMemory?.(selectedMeeting);
-  };
+const PRIORITY_COLOR = {
+  high:   "#ff6b6b",
+  medium: "#ffb800",
+  low:    "#64748b",
+};
+
+const MISSED_DURATION = MEETING.duration - JIM_SCENARIO.disconnectedMin;
+
+/* ─── StatCard ───────────────────────────────────────── */
+function StatCard({ value, label, color }) {
+  return (
+    <div className="rz-stat" style={{ "--sc": color }}>
+      <span className="rz-stat__val">{value}</span>
+      <span className="rz-stat__label">{label}</span>
+    </div>
+  );
+}
+
+/* ─── SpeedToggle ────────────────────────────────────── */
+function SpeedToggle({ value, onChange }) {
+  return (
+    <div className="rz-speed">
+      <span className="rz-speed__label">Catch-up mode</span>
+      <div className="rz-speed__group">
+        {["brief", "detailed"].map((m) => (
+          <button
+            key={m}
+            className={`rz-speed__btn${value === m ? " rz-speed__btn--active" : ""}`}
+            onClick={() => onChange(m)}
+            type="button"
+            aria-pressed={value === m}
+          >
+            {m.charAt(0).toUpperCase() + m.slice(1)}
+          </button>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+/* ─── SummaryTab ─────────────────────────────────────── */
+function SummaryTab({ speed }) {
+  const text = speed === "brief" ? MISSED_SUMMARY.brief : MISSED_SUMMARY.detailed;
 
   return (
-    <section
-      className="feature-panel feature-panel--wide glass-panel"
-      aria-label="RE:JOIN AI Zone"
-    >
-      <div className="feature-panel__header">
-        <div className="feature-panel__title-group">
-          <div className="feature-panel__icon feature-panel__icon--indigo">
-            <Sparkles size={20} />
-          </div>
-          <div>
-            <h2>RE:JOIN AI Zone</h2>
-            <p>Instant 30-second meeting catch-ups, decisions &amp; re-entry briefs</p>
-          </div>
-        </div>
-        <button
-          type="button"
-          className="icon-close-btn"
-          onClick={onClose}
-          aria-label="Close RE:JOIN Zone"
-        >
-          <X size={18} />
-        </button>
+    <div className="rz-summary" key={speed}>
+      <p className="rz-summary__text">{text}</p>
+
+      <div className="rz-summary__section">
+        <h4 className="rz-sh">Key Takeaways From Your Absence</h4>
+        <ul className="rz-summary__list">
+          {MISSED_SUMMARY.keyPoints.map((pt, i) => (
+            <li key={i} className="rz-summary__point">
+              <span className="rz-summary__bullet" aria-hidden="true">◈</span>
+              {pt}
+            </li>
+          ))}
+        </ul>
       </div>
 
-      {!selectedMeeting ? (
-        <div className="empty-state">
-          <CheckCircle2 size={30} />
-          <h3>All caught up!</h3>
-          <p>No missed meetings require a RE:JOIN brief right now.</p>
+      <div className="rz-summary__section">
+        <h4 className="rz-sh">Still In The Room When You Left</h4>
+        <div className="rz-summary__people">
+          {MEETING.participants.map((p) => (
+            <span
+              key={p.id}
+              className={`rz-person${p.id === "jim" ? " rz-person--you" : ""}`}
+              style={{ "--pc": p.color }}
+            >
+              <span className="rz-person__av">{p.avatar}</span>
+              <span className="rz-person__name">
+                {p.id === "jim" ? `${p.name} (You)` : p.name}
+              </span>
+              <span className="rz-person__role">{p.role}</span>
+            </span>
+          ))}
         </div>
-      ) : (
-        <div className="rejoin-layout">
-          {/* Left Meeting List */}
-          <aside className="rejoin-sidebar">
-            <div className="rejoin-sidebar__label">
-              Missed &amp; Recent Syncs ({meetings.length})
-            </div>
-            <div className="rejoin-list">
-              {meetings.map((mtg) => {
-                const done = caughtUpIds.includes(mtg.id);
-                return (
-                  <button
-                    key={mtg.id}
-                    type="button"
-                    className={`rejoin-item ${
-                      selectedMeeting.id === mtg.id ? 'rejoin-item--active' : ''
-                    }`}
-                    onClick={() => setSelectedId(mtg.id)}
-                  >
-                    <div className="rejoin-item__top">
-                      <span
-                        className={`urgency-tag ${
-                          done ? 'urgency-tag--done' : ''
-                        }`}
-                      >
-                        {done ? 'Caught Up' : mtg.urgency}
-                      </span>
-                      <span className="rejoin-item__time">{mtg.missedDuration}</span>
-                    </div>
-                    <strong>{mtg.title}</strong>
-                    <small>
-                      {mtg.room} · {mtg.timeRange}
-                    </small>
-                  </button>
-                );
-              })}
-            </div>
-          </aside>
+      </div>
+    </div>
+  );
+}
 
-          {/* Right AI Catch-Up Detail */}
-          <div className="rejoin-detail panel-scroll-body">
-            <div className="rejoin-detail__header">
-              <div>
-                <h3>{selectedMeeting.title}</h3>
-                <div className="rejoin-detail__meta">
-                  <span>
-                    <Clock size={13} /> {selectedMeeting.timeRange}
-                  </span>
-                  <span>
-                    <Users size={13} /> {selectedMeeting.attendees.join(', ')}
-                  </span>
-                </div>
-              </div>
+/* ─── TimelineTab (missed events only) ──────────────── */
+function TimelineTab() {
+  const [expandedId, setExpanded] = useState(null);
 
-              <div className="rejoin-detail__actions">
-                <button
-                  type="button"
-                  className="btn-secondary btn-sm"
-                  onClick={handlePinSummary}
-                >
-                  <Pin size={14} />
-                  <span>Pin to Memory Wall</span>
-                </button>
-                <button
-                  type="button"
-                  className={`btn-primary btn-sm ${isCaughtUp ? 'btn-success' : ''}`}
-                  onClick={handleInstantRejoin}
-                  disabled={isSynthesizing}
-                >
-                  <Zap size={14} />
-                  <span>
-                    {isSynthesizing
-                      ? 'Synthesizing...'
-                      : isCaughtUp
-                      ? 'Caught Up ✓'
-                      : 'Complete Catch-Up'}
-                  </span>
-                </button>
-              </div>
+  return (
+    <div className="rz-timeline">
+      {MISSED_EVENTS.map((entry, i) => {
+        const color   = TYPE_COLOR[entry.type] ?? "#64748b";
+        const icon    = TYPE_ICON[entry.type]  ?? "◉";
+        const speaker = PARTICIPANT_MAP[entry.speaker];
+        const isLast  = i === MISSED_EVENTS.length - 1;
+        const isOpen  = expandedId === entry.id;
+
+        return (
+          <div
+            key={entry.id}
+            className={`rz-tl-item rz-tl-item--${entry.type}`}
+            style={{ "--tc": color }}
+          >
+            <div className="rz-tl-connector">
+              <span className="rz-tl-icon">{icon}</span>
+              {!isLast && <span className="rz-tl-line" />}
             </div>
 
-            <div className="ai-brief-card">
-              <div className="ai-brief-card__label">
-                <Sparkles size={14} />
-                <span>30-Second AI Catch-Up Summary</span>
+            <button
+              className={`rz-tl-content${isOpen ? " rz-tl-content--open" : ""}`}
+              onClick={() => setExpanded((id) => (id === entry.id ? null : entry.id))}
+              type="button"
+              aria-expanded={isOpen}
+            >
+              <div className="rz-tl-row">
+                <span className="rz-tl-time">{entry.timestamp}</span>
+                <span className="rz-tl-title">{entry.title}</span>
+                <span className="rz-tl-chevron" aria-hidden="true">
+                  {isOpen ? "▲" : "▼"}
+                </span>
               </div>
-              <p>{selectedMeeting.aiSummary}</p>
-            </div>
+              <p className="rz-tl-summary">{entry.summary}</p>
+              {isOpen && entry.details && (
+                <p className="rz-tl-details">{entry.details}</p>
+              )}
+              {speaker && (
+                <span className="rz-tl-speaker" style={{ color: speaker.color }}>
+                  {speaker.avatar} {speaker.name}
+                </span>
+              )}
+            </button>
+          </div>
+        );
+      })}
+    </div>
+  );
+}
 
-            <div className="rejoin-columns">
-              <div className="rejoin-box">
-                <h4>Key Decisions Made</h4>
-                <ul className="decision-list">
-                  {selectedMeeting.keyDecisions.map((decision, idx) => (
-                    <li key={idx}>
-                      <CheckCircle2 size={14} />
-                      <span>{decision}</span>
-                    </li>
-                  ))}
-                </ul>
+/* ─── DecisionsTab (missed decisions only) ──────────── */
+function DecisionsTab() {
+  const [openId, setOpen] = useState(null);
+  const decisions = MISSED_EVENTS.filter((e) => e.type === "decision");
+
+  if (decisions.length === 0) {
+    return <p className="rz-empty">No decisions were recorded after you disconnected.</p>;
+  }
+
+  return (
+    <div className="rz-decisions">
+      {decisions.map((d) => {
+        const isOpen = openId === d.id;
+        return (
+          <div key={d.id} className={`rz-decision${isOpen ? " rz-decision--open" : ""}`}>
+            <button
+              className="rz-decision__header"
+              onClick={() => setOpen((id) => (id === d.id ? null : d.id))}
+              type="button"
+              aria-expanded={isOpen}
+            >
+              <span className="rz-decision__icon" aria-hidden="true">⚡</span>
+              <div className="rz-decision__info">
+                <span className="rz-decision__title">{d.title}</span>
+                <span className="rz-decision__time">{d.timestamp}</span>
               </div>
+              <span className="rz-decision__badge">{d.decision?.outcome ?? "Approved"}</span>
+              <span className="rz-decision__chevron" aria-hidden="true">
+                {isOpen ? "▲" : "▼"}
+              </span>
+            </button>
 
-              <div className="rejoin-box">
-                <h4>Your Action Items</h4>
-                <div className="action-list">
-                  {selectedMeeting.actionItems.map((item) => (
-                    <button
-                      key={item.id}
-                      type="button"
-                      className={`action-row ${item.done ? 'action-row--done' : ''}`}
-                      onClick={() => onToggleActionItem?.(selectedMeeting.id, item.id)}
-                    >
-                      {item.done ? (
-                        <CheckCircle2 size={16} className="action-row__check" />
-                      ) : (
-                        <Circle size={16} />
-                      )}
-                      <div>
-                        <span>{item.task}</span>
-                        <small>Owner: {item.owner}</small>
-                      </div>
-                    </button>
-                  ))}
-                </div>
-              </div>
-            </div>
+            {isOpen && (
+              <div className="rz-decision__body">
+                <p className="rz-decision__summary">{d.summary}</p>
 
-            <div className="rejoin-box">
-              <h4>
-                <MessageSquareQuote size={14} /> Transcript Highlights
-              </h4>
-              <div className="transcript-list">
-                {selectedMeeting.transcriptSnippets.map((line, idx) => (
-                  <div key={idx} className="transcript-line">
-                    <span className="transcript-line__time">{line.time}</span>
-                    <strong>{line.speaker}:</strong>
-                    <span>“{line.line}”</span>
+                {d.decision && (
+                  <dl className="rz-decision__dl">
+                    {d.decision.votes && (
+                      <><dt>Vote</dt><dd>{d.decision.votes.for}–{d.decision.votes.against}</dd></>
+                    )}
+                    {d.decision.budget && (
+                      <><dt>Budget</dt><dd>{d.decision.budget}</dd></>
+                    )}
+                    {d.decision.name && (
+                      <><dt>Name</dt><dd>"{d.decision.name}"</dd></>
+                    )}
+                    {d.decision.discount && (
+                      <><dt>Discount</dt><dd>{d.decision.discount}</dd></>
+                    )}
+                    {d.decision.minOrder && (
+                      <><dt>Min Order</dt><dd>{d.decision.minOrder}</dd></>
+                    )}
+                    {d.decision.effectiveDate && (
+                      <><dt>Effective</dt><dd>{d.decision.effectiveDate}</dd></>
+                    )}
+                    {d.decision.deadline && (
+                      <><dt>Date</dt><dd>{d.decision.deadline}</dd></>
+                    )}
+                  </dl>
+                )}
+
+                {d.contributors?.length > 0 && (
+                  <div className="rz-decision__who">
+                    {d.contributors.map((id) => {
+                      const p = PARTICIPANT_MAP[id];
+                      if (!p) return null;
+                      return (
+                        <span key={id} className="rz-who-chip" style={{ "--pc": p.color }}>
+                          {p.avatar} {p.name}
+                        </span>
+                      );
+                    })}
                   </div>
-                ))}
+                )}
+              </div>
+            )}
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
+/* ─── TasksTab (Jim's tasks only) ───────────────────── */
+function TasksTab() {
+  return (
+    <div className="rz-tasks">
+      {JIM_TASKS.map((task) => {
+        const owner     = PARTICIPANT_MAP[task.owner];
+        const statusC   = STATUS_COLOR[task.status]      ?? "#ffb800";
+        const priorityC = PRIORITY_COLOR[task.priority]  ?? "#ffb800";
+
+        return (
+          <div key={task.id} className="rz-task" style={{ "--tc": statusC }}>
+            <div className="rz-task__bar" />
+            <div className="rz-task__body">
+              <div className="rz-task__header">
+                <span className="rz-task__title">{task.title}</span>
+                <span className="rz-task__priority" style={{ color: priorityC }}>
+                  {task.priority}
+                </span>
+              </div>
+              <p className="rz-task__desc">{task.description}</p>
+              <div className="rz-task__meta">
+                {owner && (
+                  <span className="rz-task__owner" style={{ "--pc": owner.color }}>
+                    <span className="rz-task__owner-av">{owner.avatar}</span>
+                    {owner.name}
+                  </span>
+                )}
+                <span className="rz-task__status" style={{ color: statusC }}>
+                  {task.status.replace("-", " ")}
+                </span>
+                <span className="rz-task__due">Due {task.dueDate}</span>
               </div>
             </div>
           </div>
+        );
+      })}
+    </div>
+  );
+}
+
+/* ─── Ask AI section ─────────────────────────────────── */
+function AskAISection() {
+  const [messages, setMessages] = useState([]);
+  const [input, setInput]       = useState("");
+  const [typing, setTyping]     = useState(false);
+  const bottomRef               = useRef(null);
+
+  useEffect(() => {
+    bottomRef.current?.scrollIntoView({ behavior: "smooth" });
+  }, [messages, typing]);
+
+  const send = useCallback((query) => {
+    const q = query.trim();
+    if (!q) return;
+    setInput("");
+    setMessages((prev) => [...prev, { id: Date.now(), role: "user", text: q }]);
+    setTyping(true);
+    setTimeout(() => {
+      const { answer } = askAI(q);
+      setMessages((prev) => [
+        ...prev,
+        { id: Date.now() + 1, role: "ai", text: answer },
+      ]);
+      setTyping(false);
+    }, 600 + Math.random() * 300);
+  }, []);
+
+  return (
+    <section className="rz-ask" aria-label="Ask AI about what you missed">
+      <div className="rz-ask__header">
+        <span className="rz-ask__icon" aria-hidden="true">◈</span>
+        <span className="rz-ask__title">Ask AI About What I Missed</span>
+      </div>
+
+      {messages.length > 0 && (
+        <div className="rz-ask__msgs" role="log" aria-live="polite">
+          {messages.map((m) => (
+            <div key={m.id} className={`rz-ask-msg rz-ask-msg--${m.role}`}>
+              <p className="rz-ask-bubble">{m.text}</p>
+            </div>
+          ))}
+          {typing && (
+            <div className="rz-ask-msg rz-ask-msg--ai">
+              <div className="rz-ask-typing">
+                <span className="rz-dot" />
+                <span className="rz-dot" />
+                <span className="rz-dot" />
+              </div>
+            </div>
+          )}
+          <div ref={bottomRef} />
         </div>
       )}
+
+      <div className="rz-ask__suggs">
+        {SUGGESTED_QUESTIONS.map((q) => (
+          <button
+            key={q}
+            className="rz-ask-chip"
+            type="button"
+            onClick={() => send(q)}
+          >
+            {q}
+          </button>
+        ))}
+      </div>
+
+      <form
+        className="rz-ask__form"
+        onSubmit={(e) => { e.preventDefault(); send(input); }}
+      >
+        <input
+          className="rz-ask__input"
+          type="text"
+          placeholder="Ask about what happened while you were away…"
+          value={input}
+          onChange={(e) => setInput(e.target.value)}
+          disabled={typing}
+          aria-label="Ask AI a question"
+          autoComplete="off"
+          maxLength={300}
+        />
+        <button
+          className="rz-ask__send"
+          type="submit"
+          disabled={!input.trim() || typing}
+          aria-label="Send question"
+        >
+          ➤
+        </button>
+      </form>
     </section>
+  );
+}
+
+/* ═══════════════════════════════════════════════════════
+   Main RejoinZone component
+   ═══════════════════════════════════════════════════════ */
+export default function RejoinZone({ isOpen, onClose, onReturn }) {
+  const [speed, setSpeed] = useState("brief");
+  const [tab, setTab]     = useState("summary");
+
+  useEffect(() => {
+    if (!isOpen) return;
+    const handler = (e) => { if (e.key === "Escape") onClose(); };
+    window.addEventListener("keydown", handler);
+    return () => window.removeEventListener("keydown", handler);
+  }, [isOpen, onClose]);
+
+  const missedDecisions   = MISSED_EVENTS.filter((e) => e.type === "decision").length;
+  const missedDiscussions = MISSED_EVENTS.filter((e) => e.type === "discussion").length;
+
+  if (!isOpen) return null;
+
+  return (
+    <div
+      className="rz-overlay"
+      role="dialog"
+      aria-modal="true"
+      aria-label="RE:JOIN Zone"
+      onClick={(e) => { if (e.target === e.currentTarget) onClose(); }}
+    >
+      <div className="rz-panel">
+
+        {/* ── Header ── */}
+        <header className="rz-header">
+          <div className="rz-header__badge" aria-label="RE:JOIN Zone">RE:JOIN</div>
+          <div className="rz-header__info">
+            <h2 className="rz-header__title">
+              Catch Up on <em>{MEETING.title}</em>
+            </h2>
+            <span className="rz-header__meta">
+              {MEETING.date} · You were away from {JIM_SCENARIO.disconnectedAt}
+            </span>
+          </div>
+          <div className="rz-banner" title={JIM_SCENARIO.reason}>
+            <span className="rz-banner__av" style={{ background: JIM.color }}>
+              {JIM.avatar}
+            </span>
+            <span className="rz-banner__name">{JIM.name}</span>
+            <span className="rz-banner__dot" aria-hidden="true" />
+            <span className="rz-banner__status">Reconnected</span>
+          </div>
+          <button
+            className="rz-close"
+            onClick={onClose}
+            type="button"
+            aria-label="Close RE:JOIN Zone"
+          >
+            ✕
+          </button>
+        </header>
+
+        {/* ── Stats bar ── */}
+        <div className="rz-stats">
+          <StatCard value={MISSED_EVENTS.length}  label="Events Missed"  color="#00d4ff" />
+          <StatCard value={missedDecisions}        label="Decisions"      color="#a855f7" />
+          <StatCard value={missedDiscussions}      label="Discussions"    color="#4d79ff" />
+          <StatCard value={JIM_TASKS.length}       label="Tasks Assigned" color="#00ff9d" />
+          <StatCard value={`${MISSED_DURATION}m`}  label="Time Away"      color="#ffb800" />
+        </div>
+
+        {/* ── Controls ── */}
+        <div className="rz-controls">
+          <SpeedToggle value={speed} onChange={setSpeed} />
+          <nav className="rz-tabs" role="tablist" aria-label="Catch-up sections">
+            {["summary", "timeline", "decisions", "tasks"].map((t) => (
+              <button
+                key={t}
+                className={`rz-tab${tab === t ? " rz-tab--active" : ""}`}
+                onClick={() => setTab(t)}
+                role="tab"
+                aria-selected={tab === t}
+                type="button"
+              >
+                {t.charAt(0).toUpperCase() + t.slice(1)}
+              </button>
+            ))}
+          </nav>
+        </div>
+
+        {/* ── Body ── */}
+        <div className="rz-body">
+          {tab === "summary"   && <SummaryTab   speed={speed} />}
+          {tab === "timeline"  && <TimelineTab  />}
+          {tab === "decisions" && <DecisionsTab />}
+          {tab === "tasks"     && <TasksTab     />}
+        </div>
+
+        {/* ── Ask AI ── */}
+        <AskAISection />
+
+        {/* ── REJOIN button ── */}
+        <div className="rz-rejoin-wrap">
+          <button
+            className="rz-rejoin-btn"
+            type="button"
+            onClick={() => { onReturn?.(); onClose(); }}
+          >
+            <span className="rz-rejoin-btn__icon" aria-hidden="true">▶</span>
+            REJOIN THE WORKSPACE
+          </button>
+        </div>
+
+        {/* ── Footer ── */}
+        <footer className="rz-footer">
+          <span className="rz-footer__ai">◈ AI-generated summary from meeting transcript</span>
+          <span className="rz-footer__sep">·</span>
+          <span>{MEETING.location}</span>
+        </footer>
+      </div>
+    </div>
   );
 }

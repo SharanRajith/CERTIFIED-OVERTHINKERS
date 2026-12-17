@@ -88,5 +88,5 @@ src/
 | :--- | :--- |
 | **Member 1** | `src/scenes/Office.jsx`, `src/components/Rooms.jsx`, `src/components/Furniture.jsx`, `src/components/Environment.jsx` — Complete 3D office environment, rooms, furniture, lighting & collision/anchor exports |
 | **Member 2** | `src/components/Player.jsx`, `Camera.jsx`, `Controls.jsx`, `Interaction.jsx` — Controllable avatar (`resolveCircleAABBCollision`), third-person orbit/follow camera, keyboard/pointer controls & `InteractionPrompt` (commit `0901088`) |
-| **Member 3** | `src/components/MemoryWall.jsx`, `Receptionist.jsx`, `RejoinZone.jsx` — AI feature panels and interactive workflows |
+| **Member 3** | `src/components/MemoryWall.jsx` (+ `.css`), `Receptionist.jsx` (+ `.css`), `RejoinZone.jsx` (+ `.css`), `src/data/meetingData.js`, `rejoinData.js`, `src/services/receptionistService.js` — AI feature panels and interactive workflows (`34ed783` / `cf9c2e0`) |
 | **Member 4** | `src/App.jsx`, `src/main.jsx`, `HUD.jsx`, `Navigation.jsx`, `LoadingScreen.jsx`, `src/data/meetingData.js`, `src/styles/main.css` — Central integration shell, UI/UX & shared styling |

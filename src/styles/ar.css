@@ -113,9 +113,11 @@
 .ar-hud__row { display: flex; align-items: center; justify-content: center; gap: 12px; width: 100%; }
 .ar-hud__row .ar-btn--primary { flex: 1; min-height: 56px; }
 .ar-hud__scale {
-  min-width: 64px; text-align: center; padding: 8px 10px; border-radius: 12px;
-  background: rgba(10, 18, 38, 0.72); font-weight: 700; font-variant-numeric: tabular-nums;
+  min-width: 98px; min-height: 48px; text-align: center; padding: 8px 12px; border-radius: 12px;
+  background: rgba(10, 18, 38, 0.78); border: 1px solid rgba(25, 194, 176, 0.45);
+  font-weight: 700; font-size: 13px; font-variant-numeric: tabular-nums;
 }
+.ar-hud__actions { width: 100%; display: flex; justify-content: center; }
 
 .ar-info {
   align-self: center; width: 100%; max-width: 440px; margin-top: 12px; padding: 14px 16px; border-radius: 16px;
@@ -133,8 +135,9 @@
 .ar-move__respawn { min-height: 44px; font-size: 13px; }
 .ar-near {
   padding: 6px 12px; border-radius: 999px; background: rgba(10, 18, 38, 0.8);
-  border: 1px solid rgba(25, 194, 176, 0.7); font-size: 13px;
+  border: 1px solid rgba(25, 194, 176, 0.7); font-size: 13px; color: #fff; text-align: left;
 }
+.ar-near--btn { cursor: pointer; max-width: 100%; }
 .ar-near strong { color: #7ff0e2; }
 .ar-joystick { display: flex; flex-direction: column; align-items: center; gap: 4px; touch-action: none; user-select: none; -webkit-user-select: none; }
 .ar-joystick__base {

@@ -20,14 +20,23 @@ import { useFrame, useThree } from '@react-three/fiber'
 import * as THREE from 'three'
 import { useXR, useXRHitTest, useRequestXRAnchor, useXRStore } from '@react-three/xr'
 import Office, { ROOMS, INTERACTION_IDS, INTERACTION_POINTS, WALL_HEIGHT } from '../scenes/Office'
-import ARPlayer from './ARPlayer'
+import ARPlayer, { AR_INTERACTION_POINTS } from './ARPlayer'
 
 // 'receptionist-desk' from Checkpoint 2 onward, 'receptionist' in older Office builds
 const RECEPTION_ID = INTERACTION_IDS.RECEPTIONIST_DESK ?? INTERACTION_IDS.RECEPTIONIST
 
-export const AR_DEFAULT_SCALE = 0.08 // 30 × 20 m office → 2.4 × 1.6 m miniature
-export const AR_MIN_SCALE = 0.02
-export const AR_MAX_SCALE = 0.2
+export const AR_DEFAULT_SCALE = 1.0 // 1:1 life-size (1 office metre = 1 AR world metre, 30 × 20 × 2.8 m)
+export const AR_MINIATURE_SCALE = 0.08 // 1:13 tabletop miniature (2.4 × 1.6 m)
+export const AR_PREVIEW_SCALE = 0.08 // intro screen rotating miniature preview
+export const AR_MIN_SCALE = 0.04
+export const AR_MAX_SCALE = 1.5
+
+/**
+ * Office-local coordinates aligned to the floor hit-test reticle when placing.
+ * [0, 0, 2.5] is the open central Main Workspace aisle: at 1:1 scale, the 30 × 20 m
+ * office surrounds the user while the player avatar spawns right in front of them.
+ */
+export const AR_ORIGIN_OFFSET = [0, 0, 2.5]
 
 /* ------------------------------------------------------------------ */
 /* Hotspots (office-local metres). Tier 0 = specific features, which  */
@@ -46,8 +55,12 @@ const roomHotspot = (key, id, label, description, interactionId) => {
   }
 }
 
-const mw = INTERACTION_POINTS['memory-wall'].position
-const rz = INTERACTION_POINTS['rejoin-zone'].position
+const mw = AR_INTERACTION_POINTS['memory-wall'].position
+const rz = AR_INTERACTION_POINTS['rejoin-zone'].position
+const pm = AR_INTERACTION_POINTS['project-manager-desk'].position
+const hr = AR_INTERACTION_POINTS['hr-desk'].position
+const tech = AR_INTERACTION_POINTS['tech-desk'].position
+const sam = AR_INTERACTION_POINTS['meeting-assistant-desk'].position
 
 export const AR_HOTSPOTS = [
   {
@@ -55,7 +68,7 @@ export const AR_HOTSPOTS = [
     tier: 0,
     label: 'Memory Wall',
     interactionId: 'memory-wall',
-    description: 'Cork board of team decisions, wins and office lore on the north wall of the bullpen.',
+    description: 'Meeting titles, timelines and outcomes on the north wall of the bullpen.',
     center: [mw[0], 1.45, mw[2] + 0.6],
     size: [4.6, 2.9, 1.6],
   },
@@ -64,14 +77,50 @@ export const AR_HOTSPOTS = [
     tier: 0,
     label: 'RE:JOIN Zone',
     interactionId: 'rejoin-zone',
-    description: 'Step onto the glowing pad to get a 30-second AI catch-up on meetings you missed.',
+    description: 'Missed-meeting summaries, decisions and action items.',
     center: [rz[0] - 0.3, 1.1, rz[2]],
     size: [3.9, 2.4, 3.2],
   },
-  roomHotspot('reception', 'reception', 'Reception', 'Front desk and waiting area. The AI receptionist greets visitors and routes them around the branch.', RECEPTION_ID),
+  {
+    id: 'project-manager-desk',
+    tier: 0,
+    label: 'Maya — Project Manager',
+    interactionId: 'project-manager-desk',
+    description: 'Project Manager workstation inside the Manager Cabin.',
+    center: [pm[0] - 0.5, 1.0, pm[2]],
+    size: [2.4, 2.0, 2.4],
+  },
+  {
+    id: 'hr-desk',
+    tier: 0,
+    label: 'Ryan — HR Assistant',
+    interactionId: 'hr-desk',
+    description: 'HR workstation on the north-west bullpen desk pod.',
+    center: [hr[0], 1.0, hr[2] - 0.4],
+    size: [2.0, 2.0, 2.0],
+  },
+  {
+    id: 'tech-desk',
+    tier: 0,
+    label: 'Zara — Technical Assistant',
+    interactionId: 'tech-desk',
+    description: 'IT & Technical Support workstation on the north-east bullpen desk pod.',
+    center: [tech[0], 1.0, tech[2] - 0.4],
+    size: [2.0, 2.0, 2.0],
+  },
+  {
+    id: 'meeting-assistant-desk',
+    tier: 0,
+    label: 'Sam — Meeting Assistant',
+    interactionId: 'meeting-assistant-desk',
+    description: 'Meeting Assistant workstation in the east-central bullpen pod.',
+    center: [sam[0], 1.0, sam[2] - 0.4],
+    size: [2.0, 2.0, 2.0],
+  },
+  roomHotspot('reception', 'reception', 'Alex — Receptionist', 'Front desk and waiting area. Alex greets visitors and routes them around the branch.', RECEPTION_ID),
   roomHotspot('conference', 'conference-room', 'Conference Room', 'Nine-seat meeting table with projector screen and whiteboard.', 'conference-room'),
-  roomHotspot('workspace', 'workspace', 'Main Workspace', 'The bullpen: Sales and Accounting desk pods, copier and filing cabinets.', null),
-  roomHotspot('manager', 'manager-cabin', 'Manager Cabin', "The Regional Manager's glass-walled office.", null),
+  roomHotspot('workspace', 'workspace', 'Main Workspace', 'The bullpen: HR, Technical Support, Meeting Assistant, Sales & Accounting pods.', null),
+  roomHotspot('manager', 'manager-cabin', 'Manager Cabin', "Maya's glass-walled project manager office.", null),
   roomHotspot('break', 'break-area', 'Break Room', 'Coffee machine, vending machines, fridge and lunch tables.', null),
 ].map((h) => ({
   ...h,
@@ -116,6 +165,35 @@ export function pickHotspot(worldRay, officeObject) {
     if (best) return best
   }
   return null
+}
+
+/** Visual guide at the placement origin + 30x20m perimeter ticks while scanning before placement. */
+function PlacementGuide({ visible }) {
+  if (!visible) return null
+  return (
+    <group name="ar-placement-guide">
+      {/* Placement origin ring + forward arrow (-Z into bullpen) at AR_ORIGIN_OFFSET */}
+      <group position={[AR_ORIGIN_OFFSET[0], 0.025, AR_ORIGIN_OFFSET[2]]}>
+        <mesh rotation={[-Math.PI / 2, 0, 0]} material={reticleDotMat}>
+          <ringGeometry args={[0.35, 0.44, 36]} />
+        </mesh>
+        <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.002, -0.65]} material={pinMat}>
+          <coneGeometry args={[0.16, 0.36, 3]} />
+        </mesh>
+      </group>
+      {/* Subtle 30m x 20m outer footprint border on the floor */}
+      {[
+        { pos: [0, 0.02, -10], size: [30, 0.02, 0.08] },
+        { pos: [0, 0.02, 10], size: [30, 0.02, 0.08] },
+        { pos: [-15, 0.02, 0], size: [0.08, 0.02, 20] },
+        { pos: [15, 0.02, 0], size: [0.08, 0.02, 20] },
+      ].map((edge, idx) => (
+        <mesh key={idx} position={edge.pos} material={reticleDotMat}>
+          <boxGeometry args={edge.size} />
+        </mesh>
+      ))}
+    </group>
+  )
 }
 
 /* ------------------------------------------------------------------ */
@@ -192,7 +270,7 @@ function HitTester({ hitRef }) {
  */
 export default function ARPlacement({
   phase, scale, rotation, selectedId, onHitChange, onPlaced, onSelect, apiRef,
-  joystickRef, playerApiRef, onNearChange,
+  joystickRef, playerApiRef, onNearChange, onRoomChange,
 }) {
   const session = useXR((s) => s.session)
   const store = useXRStore()
@@ -200,6 +278,7 @@ export default function ARPlacement({
   const camera = useThree((s) => s.camera)
 
   const officeRef = useRef()
+  const officeBodyRef = useRef()
   const reticleRef = useRef()
   const hitRef = useRef({ has: false, position: new THREE.Vector3() })
   const lastHitReported = useRef(false)
@@ -207,6 +286,12 @@ export default function ARPlacement({
   const placedRef = useRef(null) // { position, quaternion }
   const anchorRef = useRef(null)
   const previewAngle = useRef(0)
+  const virtualOffsetRef = useRef({ x: 0, z: 0 })
+  const anchorPoseRef = useRef({
+    position: new THREE.Vector3(),
+    quaternion: new THREE.Quaternion(),
+    scale: AR_DEFAULT_SCALE,
+  })
 
   // latest props for event handlers / useFrame without re-subscribing
   const live = useRef({})
@@ -218,6 +303,7 @@ export default function ARPlacement({
     const quaternion = new THREE.Quaternion().setFromAxisAngle(Y_AXIS, baseYawRef.current)
     placedRef.current = { position, quaternion }
     anchorRef.current = null
+    virtualOffsetRef.current = { x: 0, z: 0 }
     live.current.onPlaced?.({ anchored: false })
     try {
       const anchor = await requestAnchor({ relativeTo: 'world', worldPosition: position, worldQuaternion: quaternion })
@@ -237,6 +323,7 @@ export default function ARPlacement({
     anchorRef.current?.delete?.()
     anchorRef.current = null
     placedRef.current = null
+    virtualOffsetRef.current = { x: 0, z: 0 }
   }
 
   useEffect(() => {
@@ -264,13 +351,13 @@ export default function ARPlacement({
       }
       const { originReferenceSpace, origin } = store.getState()
       const pose = originReferenceSpace && event.frame.getPose(event.inputSource.targetRaySpace, originReferenceSpace)
-      if (!pose || !officeRef.current) return
+      if (!pose || !officeBodyRef.current) return
       tmpMatrix.fromArray(pose.transform.matrix)
       if (origin) tmpMatrix.premultiply(origin.matrixWorld)
       ray.origin.setFromMatrixPosition(tmpMatrix)
       ray.direction.set(0, 0, -1).transformDirection(tmpMatrix)
-      officeRef.current.updateMatrixWorld(true)
-      live.current.onSelect?.(pickHotspot(ray, officeRef.current))
+      officeBodyRef.current.updateMatrixWorld(true)
+      live.current.onSelect?.(pickHotspot(ray, officeBodyRef.current))
     }
     session.addEventListener('select', onSelectEvent)
     return () => session.removeEventListener('select', onSelectEvent)
@@ -295,7 +382,7 @@ export default function ARPlacement({
       office.visible = true
       office.position.set(0, 0, 0)
       office.quaternion.setFromAxisAngle(Y_AXIS, previewAngle.current)
-      office.scale.setScalar(AR_DEFAULT_SCALE)
+      office.scale.setScalar(AR_PREVIEW_SCALE)
       return
     }
 
@@ -339,6 +426,11 @@ export default function ARPlacement({
     office.position.copy(position)
     office.quaternion.copy(quaternion).multiply(rotQuat.setFromAxisAngle(Y_AXIS, r))
     office.scale.setScalar(s)
+
+    // Keep anchorPoseRef synced with the exact placed anchor world pose before ARPlayer runs
+    anchorPoseRef.current.position.copy(office.position)
+    anchorPoseRef.current.quaternion.copy(office.quaternion)
+    anchorPoseRef.current.scale = s
   })
 
   const selected = AR_HOTSPOTS.find((h) => h.id === selectedId) || null
@@ -351,25 +443,32 @@ export default function ARPlacement({
       {session && <HitTester hitRef={hitRef} />}
       <Reticle reticleRef={reticleRef} />
       <group ref={officeRef} name="ar-office" visible={false}>
-        <Office
-          withLighting={false}
-          shadows={false}
-          reflections={false}
-          showGround={false}
-          showCeilingLights={false}
-          cutaway
+        <group
+          ref={officeBodyRef}
+          position={session ? [-AR_ORIGIN_OFFSET[0], -AR_ORIGIN_OFFSET[1], -AR_ORIGIN_OFFSET[2]] : [0, 0, 0]}
         >
-          {/* player lives in office-local space → same coordinates, anchor and scale as the office */}
+          <Office
+            withLighting={false}
+            shadows={false}
+            reflections={false}
+            showGround={false}
+            showCeilingLights={false}
+            cutaway={!session || scale < 0.5}
+          />
           <ARPlayer
-            inputRef={joystickRef}
             enabled={Boolean(session) && phase === 'placed'}
-            officeRef={officeRef}
-            showBeacon={Boolean(session) && phase === 'placed'}
+            inputRef={joystickRef}
+            anchorPoseRef={anchorPoseRef}
+            originOffset={AR_ORIGIN_OFFSET}
+            virtualOffsetRef={virtualOffsetRef}
+            officeBodyRef={officeBodyRef}
             apiRef={playerApiRef}
             onNearChange={onNearChange}
+            onRoomChange={onRoomChange}
           />
-        </Office>
-        <SelectionHighlight hotspot={session && phase === 'placed' ? selected : null} />
+          <PlacementGuide visible={Boolean(session) && phase !== 'placed'} />
+          <SelectionHighlight hotspot={session && phase === 'placed' ? selected : null} />
+        </group>
       </group>
     </>
   )

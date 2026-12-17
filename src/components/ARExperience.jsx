@@ -10,7 +10,13 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { Canvas } from '@react-three/fiber'
 import { XR, XRDomOverlay, createXRStore } from '@react-three/xr'
-import ARPlacement, { AR_DEFAULT_SCALE, AR_MAX_SCALE, AR_MIN_SCALE, AR_HOTSPOTS } from './ARPlacement'
+import ARPlacement, {
+  AR_DEFAULT_SCALE,
+  AR_MAX_SCALE,
+  AR_MINIATURE_SCALE,
+  AR_MIN_SCALE,
+  AR_HOTSPOTS,
+} from './ARPlacement'
 import ARControls from './ARControls'
 import '../styles/ar.css'
 
@@ -97,21 +103,35 @@ export default function ARExperience({ onExploreOffice }) {
   const playerApiRef = useRef(null)
   const joystickRef = useRef({ x: 0, y: 0 })
   const [nearInteraction, setNearInteraction] = useState(null)
+  const [currentRoom, setCurrentRoom] = useState(null)
 
-  // emulator test mode only (?xr-emulate): read-only player position for automated checks
+  // Expose read-only AR diagnostics for debugging via ADB / ?xr-emulate
   useEffect(() => {
-    if (!XR_EMULATED) return undefined
     window.__arPlayerPosition = () => playerApiRef.current?.getPosition() ?? null
+    window.__arDebug = () => ({
+      phase,
+      scale,
+      rotation,
+      hasSurface,
+      anchored,
+      currentRoom,
+      nearInteraction,
+      joystick: { ...joystickRef.current },
+      player: playerApiRef.current?.getDebugState?.() ?? null,
+    })
     return () => {
       delete window.__arPlayerPosition
+      delete window.__arDebug
     }
-  }, [])
+  }, [phase, scale, rotation, hasSurface, anchored, currentRoom, nearInteraction])
 
   const resetState = useCallback(() => {
     setPhase('scanning')
     setHasSurface(false)
     setAnchored(false)
     setSelectedId(null)
+    setNearInteraction(null)
+    setCurrentRoom(null)
   }, [])
 
   // mirror the XR session into React state (session end → back to the intro screen)
@@ -150,10 +170,14 @@ export default function ARExperience({ onExploreOffice }) {
   const handlePlace = () => apiRef.current?.place()
   const handleReset = () => {
     apiRef.current?.reset()
+    setScale(AR_DEFAULT_SCALE)
+    setRotation(0)
     resetState()
   }
   const handleScale = (dir) =>
     setScale((s) => Math.min(AR_MAX_SCALE, Math.max(AR_MIN_SCALE, dir > 0 ? s * SCALE_STEP : s / SCALE_STEP)))
+  const handleTogglePresetScale = () =>
+    setScale((s) => (s >= 0.5 ? AR_MINIATURE_SCALE : AR_DEFAULT_SCALE))
   const handleRotate = (dir) => setRotation((r) => r + dir * ROTATE_STEP)
 
   const selected = AR_HOTSPOTS.find((h) => h.id === selectedId) || null
@@ -177,6 +201,7 @@ export default function ARExperience({ onExploreOffice }) {
             joystickRef={joystickRef}
             playerApiRef={playerApiRef}
             onNearChange={setNearInteraction}
+            onRoomChange={setCurrentRoom}
             onHitChange={setHasSurface}
             onPlaced={({ anchored: a }) => {
               setPhase('placed')
@@ -195,11 +220,20 @@ export default function ARExperience({ onExploreOffice }) {
                 onPlace={handlePlace}
                 onReset={handleReset}
                 onScale={handleScale}
+                onTogglePresetScale={handleTogglePresetScale}
                 onRotate={handleRotate}
                 onCloseInfo={() => setSelectedId(null)}
                 onExit={exitAR}
                 joystickRef={joystickRef}
                 nearInteraction={nearInteraction}
+                currentRoom={currentRoom}
+                onInspectNear={() => {
+                  if (!nearInteraction) return
+                  const match = AR_HOTSPOTS.find(
+                    (h) => h.interactionId === nearInteraction.id || h.id === nearInteraction.id || h.id === nearInteraction.room,
+                  )
+                  setSelectedId(match ? match.id : nearInteraction.id)
+                }}
                 onRespawn={() => playerApiRef.current?.respawn()}
               />
             </XRDomOverlay>
@@ -211,11 +245,11 @@ export default function ARExperience({ onExploreOffice }) {
         <div className="ar-intro">
           <section className="ar-intro__card">
             <span className="ar-intro__kicker">RE:JOIN AI · AUGMENTED REALITY</span>
-            <h1>Place the Scranton branch in your room</h1>
+            <h1>Step inside the Scranton branch in 1:1 AR</h1>
             <p>
-              Scan your floor or a table with your phone camera and drop a miniature, fully furnished
-              Dunder Mifflin office into the real world, at 1:{Math.round(1 / AR_DEFAULT_SCALE)} scale
-              (about 2.4 × 1.6 m).
+              Scan the floor around you and place the full-size, 30 × 20 m Dunder Mifflin office
+              (2.8 m walls) at real-world 1:1 scale so it surrounds you—or switch to miniature
+              tabletop mode anytime.
             </p>
 
             <div className={`ar-support ar-support--${support.status}`} role="status">
@@ -250,9 +284,9 @@ export default function ARExperience({ onExploreOffice }) {
             <ol className="ar-intro__steps">
               <li>Open this page in Chrome on an ARCore-supported Android phone.</li>
               <li>Tap ENTER AR EXPERIENCE and allow camera access.</li>
-              <li>Move your phone slowly until the ring appears on the floor.</li>
-              <li>Tap to place the office, then walk the employee around with the joystick.</li>
-              <li>Tap rooms to identify them.</li>
+              <li>Move your phone slowly until the placement ring appears on the floor.</li>
+              <li>Tap PLACE OFFICE (1:1) to enter the life-size office in first-person.</li>
+              <li>Walk physically or drag the joystick to explore rooms and approach stations.</li>
             </ol>
           </section>
         </div>

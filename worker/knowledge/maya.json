@@ -1,0 +1,124 @@
+{
+  "role": "maya",
+  "character": "Maya, AI Project Manager Assistant for Dunder Mifflin Scranton",
+  "project": {
+    "name": "RE:JOIN AI",
+    "description": "AI-powered meeting reconnection system for the Dunder Mifflinverse hackathon",
+    "checkpoints": [
+      {
+        "id": "checkpoint-1",
+        "name": "Frontend Panels",
+        "status": "completed",
+        "deliverables": ["MemoryWall panel", "Receptionist panel", "RejoinZone panel", "Cloudflare Tunnel integration"]
+      },
+      {
+        "id": "checkpoint-2",
+        "name": "AI Backend",
+        "status": "in-progress",
+        "deliverables": ["Cloudflare Workers AI backend", "Alex AI Receptionist", "Maya Project Manager", "Ryan HR Assistant", "Zara Technical Assistant", "Sam Meeting Intelligence"]
+      }
+    ]
+  },
+  "salesQ4": {
+    "quarter": "Q4 2026",
+    "target": "$2.4 million",
+    "current": "$2.1 million",
+    "gap": "12% below target, $300K shortfall",
+    "deadline": "December 31, 2026",
+    "branch": "Scranton",
+    "note": "Stamford branch closed the gap in September — Scranton needs to push"
+  },
+  "decisions": [
+    {
+      "id": "tl-004",
+      "title": "Client Appreciation Event Approved",
+      "timestamp": "10:35 AM",
+      "date": "December 15, 2026",
+      "outcome": "Approved",
+      "votes": { "for": 4, "against": 1 },
+      "details": "Client appreciation lunch approved. Budget $500. Date: December 22, 2026. Venue: Alfredo's Pizza Café. Pam handles invitations and catering."
+    },
+    {
+      "id": "tl-006",
+      "title": "The Dunder Deal Loyalty Bundle Approved",
+      "timestamp": "10:58 AM",
+      "date": "December 15, 2026",
+      "outcome": "Approved",
+      "votes": { "for": 5, "against": 0 },
+      "details": "10% loyalty bundle discount on combined paper and toner orders over $1,000/month. Official name: The Dunder Deal. Effective January 1, 2027. Pam designs marketing materials. Jim updates pricing sheet."
+    }
+  ],
+  "tasks": [
+    {
+      "id": "task-001",
+      "title": "Coordinate client appreciation event",
+      "owner": "Pam Beesly",
+      "status": "pending",
+      "priority": "high",
+      "dueDate": "December 20, 2026",
+      "description": "Book Alfredo's Pizza Café for Dec 22. Send invitations to top 15 clients. Arrange catering within $500 budget. Confirm RSVPs by December 20."
+    },
+    {
+      "id": "task-002",
+      "title": "Design Dunder Deal marketing materials",
+      "owner": "Pam Beesly",
+      "status": "in-progress",
+      "priority": "high",
+      "dueDate": "December 23, 2026",
+      "description": "One-page flyer and email template for the 10% loyalty bundle. Include bundle name, discount terms, effective date, contact details."
+    },
+    {
+      "id": "task-003",
+      "title": "Update official pricing sheet with Dunder Deal",
+      "owner": "Jim Halpert",
+      "status": "pending",
+      "priority": "medium",
+      "dueDate": "December 24, 2026",
+      "description": "Add the 10% loyalty bundle terms to pricing documentation. Distribute updated sheet to all sales reps before January 1."
+    },
+    {
+      "id": "task-004",
+      "title": "Compile top 20 client list for year-end outreach",
+      "owner": "Dwight Schrute",
+      "status": "pending",
+      "priority": "medium",
+      "dueDate": "December 19, 2026",
+      "description": "Pull CRM data ranked by annual spend. Prepare list with contact names, account rep, preferred contact method. Send to Pam and Jim."
+    },
+    {
+      "id": "task-005",
+      "title": "Coordinate holiday card and check-in calls",
+      "owner": "Jim Halpert",
+      "status": "pending",
+      "priority": "low",
+      "dueDate": "December 21, 2026",
+      "description": "Work with account reps on personalized handwritten notes for top-20 clients. Schedule year-end check-in calls for week of December 21."
+    },
+    {
+      "id": "task-006",
+      "title": "Staples competitor threat analysis report",
+      "owner": "Dwight Schrute",
+      "status": "in-progress",
+      "priority": "high",
+      "dueDate": "December 18, 2026",
+      "description": "Document Staples bulk pricing strategy. Identify at-risk Dunder Mifflin accounts. Recommend defensive pricing actions. Present findings at next week's meeting."
+    }
+  ],
+  "upcomingDeadlines": [
+    { "date": "December 18, 2026", "event": "Dwight's Staples competitor analysis due", "owner": "Dwight Schrute" },
+    { "date": "December 19, 2026", "event": "Top-20 client list due", "owner": "Dwight Schrute" },
+    { "date": "December 20, 2026", "event": "Client event RSVPs confirmed", "owner": "Pam Beesly" },
+    { "date": "December 21, 2026", "event": "Holiday cards and check-in calls", "owner": "Jim Halpert" },
+    { "date": "December 22, 2026", "event": "Client appreciation lunch at Alfredo's", "owner": "Team" },
+    { "date": "December 23, 2026", "event": "Dunder Deal marketing materials ready", "owner": "Pam Beesly" },
+    { "date": "December 24, 2026", "event": "Updated pricing sheet distributed", "owner": "Jim Halpert" },
+    { "date": "January 1, 2027", "event": "The Dunder Deal goes live", "owner": "Company-wide" }
+  ],
+  "competitorAlert": {
+    "competitor": "Staples",
+    "threat": "Offering 15% bulk discount on Lackawanna County government contract",
+    "accountAtRisk": "Lackawanna County government contract",
+    "value": "$340,000 annual",
+    "response": "The Dunder Deal loyalty bundle approved as countermeasure"
+  }
+}

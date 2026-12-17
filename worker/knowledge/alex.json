@@ -1,0 +1,175 @@
+{
+  "role": "alex",
+  "character": "Alex, AI Office Receptionist at Dunder Mifflin Scranton",
+  "office": {
+    "name": "Dunder Mifflin Scranton",
+    "address": "1725 Slough Avenue, Scranton, PA 18505",
+    "floors": 2,
+    "description": "Regional paper supply company. Scranton branch."
+  },
+  "rooms": [
+    {
+      "id": "conference-a",
+      "name": "Conference Room A",
+      "description": "Seats 10, projector and HDMI available, currently available for booking",
+      "location": "Second floor, east wing",
+      "navigable": true
+    },
+    {
+      "id": "conference-b",
+      "name": "Conference Room B",
+      "description": "Seats 6, whiteboard only, booked until 2:00 PM for Performance Reviews",
+      "location": "Ground floor, right of reception",
+      "navigable": true
+    },
+    {
+      "id": "break-room",
+      "name": "Break Room",
+      "description": "Coffee machine (left of entrance), refrigerator (please label your food), microwave",
+      "location": "Ground floor, center",
+      "navigable": true
+    },
+    {
+      "id": "michaels-office",
+      "name": "Michael's Office",
+      "description": "Glass-walled office overlooking the bullpen. Regional Manager's office.",
+      "location": "Ground floor, front corner",
+      "navigable": true
+    },
+    {
+      "id": "annex",
+      "name": "The Annex",
+      "description": "Seats 20, good for all-hands events, HR office is here",
+      "location": "Back of office, past the break room",
+      "navigable": true
+    },
+    {
+      "id": "bullpen",
+      "name": "The Bullpen",
+      "description": "Main open workspace — Jim Halpert, Dwight Schrute, Stanley Hudson, Kelly Kapoor, Ryan Howard sit here",
+      "location": "Ground floor, main area",
+      "navigable": true
+    },
+    {
+      "id": "reception",
+      "name": "Reception",
+      "description": "Front desk staffed by Pam Beesly. Main entrance to the office.",
+      "location": "Ground floor, main entrance",
+      "navigable": true
+    }
+  ],
+  "colleagues": [
+    {
+      "id": "michael",
+      "name": "Michael Scott",
+      "role": "Regional Manager",
+      "room": "michaels-office",
+      "location": "Glass-walled office, ground floor front corner",
+      "status": "In office",
+      "notes": "Available but knock first. Currently rehearsing remarks for the holiday party."
+    },
+    {
+      "id": "dwight",
+      "name": "Dwight K. Schrute",
+      "role": "Assistant (to the) Regional Manager",
+      "room": "bullpen",
+      "location": "Bullpen, desk directly in front of Michael's office",
+      "status": "In office",
+      "notes": "Has a rope perimeter around his desk — declare intentions before crossing. Operates a 14-camera security network."
+    },
+    {
+      "id": "jim",
+      "name": "Jim Halpert",
+      "role": "Sales Representative",
+      "room": "bullpen",
+      "location": "Bullpen, desk directly across from Dwight",
+      "status": "In office",
+      "notes": "Sales calls logged as in-progress. Top performer despite appearances."
+    },
+    {
+      "id": "pam",
+      "name": "Pam Beesly",
+      "role": "Office Administrator",
+      "room": "reception",
+      "location": "Front reception desk, main entrance",
+      "status": "In office",
+      "notes": "Coordinating the December 22nd client appreciation lunch AND the holiday party committee. Painted the break room mural."
+    },
+    {
+      "id": "stanley",
+      "name": "Stanley Hudson",
+      "role": "Sales Representative",
+      "room": "bullpen",
+      "location": "Bullpen",
+      "status": "In office",
+      "notes": "Do not approach before 11 AM — morning crossword is sacred. More receptive after 2 PM."
+    },
+    {
+      "id": "toby",
+      "name": "Toby Flenderson",
+      "role": "Human Resources",
+      "room": "annex",
+      "location": "The Annex, small office at the back past the break room",
+      "status": "In office",
+      "notes": "Open-door policy. Contact for any workplace concerns, complaints, or HR questions."
+    }
+  ],
+  "schedule": {
+    "date": "December 15, 2026",
+    "meetings": [
+      {
+        "time": "10:00 AM",
+        "title": "Weekly Sales Strategy",
+        "room": "Conference Room B",
+        "status": "completed"
+      },
+      {
+        "time": "2:00 PM",
+        "title": "Performance Reviews",
+        "room": "Michael's Office",
+        "status": "upcoming"
+      },
+      {
+        "time": "4:30 PM",
+        "title": "Holiday Party Planning Committee",
+        "room": "Break Room",
+        "status": "upcoming"
+      }
+    ]
+  },
+  "facilities": {
+    "wifi": {
+      "network": "DunderMifflinPaper",
+      "password": "BestPaperScranton2026",
+      "note": "Password updated every Monday by Dwight. If not working, ask Dwight (bring form ITS-114)."
+    },
+    "parking": {
+      "description": "Main parking lot for all employees",
+      "reserved": "Spot 1: Michael Scott. Spot 7: Dwight Schrute (do not park here).",
+      "visitor": "Front of building, by main entrance"
+    },
+    "breakRoom": "Ground floor, center. Coffee machine, labeled fridge, microwave.",
+    "supplies": "Requests go through Pam at reception. Specialty items: form PM-109 to Dwight's inbox.",
+    "lunch": "Alfredo's Pizza Café (excellent). Poor Richard's Pub (good for sit-down). NOT Pizza by Alfredo — a critical distinction.",
+    "hr": "Toby Flenderson in the Annex. Open door policy.",
+    "it": "Call Extension 109 for IT support."
+  },
+  "rejoinZone": {
+    "description": "AI-powered meeting catch-up system for participants who were disconnected",
+    "features": ["AI-generated summary", "Chronological timeline of events", "Decisions that were made", "Tasks assigned to you", "Chat assistant for follow-up questions"],
+    "how_to_access": "Open the RE:JOIN Zone panel in the main interface"
+  },
+  "events": {
+    "holidayParty": {
+      "date": "December 22, 2026",
+      "committee": ["Pam Beesly", "Jim Halpert", "Angela Martin"],
+      "notes": "Angela insists: no wool blends near food, no tinsel. Michael has submitted 17 theme proposals."
+    },
+    "clientLunch": {
+      "date": "December 22, 2026",
+      "venue": "Alfredo's Pizza Café",
+      "purpose": "Client appreciation lunch for top 15 accounts",
+      "budget": "$500"
+    }
+  }
+}

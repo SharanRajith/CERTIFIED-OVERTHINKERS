@@ -94,6 +94,18 @@ export default function ARExperience({ onExploreOffice }) {
   const [rotation, setRotation] = useState(0)
   const [selectedId, setSelectedId] = useState(null)
   const apiRef = useRef(null)
+  const playerApiRef = useRef(null)
+  const joystickRef = useRef({ x: 0, y: 0 })
+  const [nearInteraction, setNearInteraction] = useState(null)
+
+  // emulator test mode only (?xr-emulate): read-only player position for automated checks
+  useEffect(() => {
+    if (!XR_EMULATED) return undefined
+    window.__arPlayerPosition = () => playerApiRef.current?.getPosition() ?? null
+    return () => {
+      delete window.__arPlayerPosition
+    }
+  }, [])
 
   const resetState = useCallback(() => {
     setPhase('scanning')
@@ -162,6 +174,9 @@ export default function ARExperience({ onExploreOffice }) {
             rotation={rotation}
             selectedId={selectedId}
             apiRef={apiRef}
+            joystickRef={joystickRef}
+            playerApiRef={playerApiRef}
+            onNearChange={setNearInteraction}
             onHitChange={setHasSurface}
             onPlaced={({ anchored: a }) => {
               setPhase('placed')
@@ -183,6 +198,9 @@ export default function ARExperience({ onExploreOffice }) {
                 onRotate={handleRotate}
                 onCloseInfo={() => setSelectedId(null)}
                 onExit={exitAR}
+                joystickRef={joystickRef}
+                nearInteraction={nearInteraction}
+                onRespawn={() => playerApiRef.current?.respawn()}
               />
             </XRDomOverlay>
           )}
@@ -233,7 +251,8 @@ export default function ARExperience({ onExploreOffice }) {
               <li>Open this page in Chrome on an ARCore-supported Android phone.</li>
               <li>Tap ENTER AR EXPERIENCE and allow camera access.</li>
               <li>Move your phone slowly until the ring appears on the floor.</li>
-              <li>Tap to place the office, then tap rooms to identify them.</li>
+              <li>Tap to place the office, then walk the employee around with the joystick.</li>
+              <li>Tap rooms to identify them.</li>
             </ol>
           </section>
         </div>

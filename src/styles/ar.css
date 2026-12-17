@@ -126,7 +126,38 @@
 .ar-info p { margin: 6px 0 8px; font-size: 14px; color: #dbe5fb; }
 .ar-info__id { font: 500 12px 'JetBrains Mono', ui-monospace, monospace; color: #7ff0e2; }
 
+/* ---------- player movement (joystick) ---------- */
+.ar-move { margin-top: auto; display: flex; flex-direction: column; align-items: flex-start; gap: 8px; width: 100%; max-width: 440px; align-self: center; }
+.ar-move + .ar-hud__bottom { margin-top: 10px; }
+.ar-move__row { display: flex; align-items: flex-end; justify-content: space-between; gap: 12px; width: 100%; }
+.ar-move__respawn { min-height: 44px; font-size: 13px; }
+.ar-near {
+  padding: 6px 12px; border-radius: 999px; background: rgba(10, 18, 38, 0.8);
+  border: 1px solid rgba(25, 194, 176, 0.7); font-size: 13px;
+}
+.ar-near strong { color: #7ff0e2; }
+.ar-joystick { display: flex; flex-direction: column; align-items: center; gap: 4px; touch-action: none; user-select: none; -webkit-user-select: none; }
+.ar-joystick__base {
+  position: relative; width: 132px; height: 132px; border-radius: 50%; touch-action: none;
+  background: radial-gradient(circle, rgba(25, 194, 176, 0.18) 0 38%, rgba(10, 18, 38, 0.55) 39% 100%);
+  border: 2px solid rgba(255, 255, 255, 0.45); box-shadow: 0 6px 20px rgba(0, 0, 0, 0.35);
+  display: grid; place-items: center;
+}
+.ar-joystick__base.is-active { border-color: #19c2b0; }
+.ar-joystick__knob {
+  width: 58px; height: 58px; border-radius: 50%; pointer-events: none;
+  background: radial-gradient(circle at 35% 30%, #ffffff, #c9d6ee 60%, #8fa3c7);
+  box-shadow: 0 3px 10px rgba(0, 0, 0, 0.45); will-change: transform;
+}
+.ar-joystick__label { font-size: 11px; letter-spacing: 0.08em; text-transform: uppercase; opacity: 0.85; text-shadow: 0 1px 3px #000; }
+
 @media (orientation: landscape) and (max-height: 500px) {
   .ar-hud__hint, .ar-info { max-width: 360px; align-self: flex-start; }
   .ar-hud__bottom { align-self: flex-end; width: auto; }
+  .ar-move {
+    position: fixed; width: auto; align-self: auto;
+    left: max(12px, env(safe-area-inset-left)); bottom: max(12px, env(safe-area-inset-bottom));
+  }
+  .ar-move + .ar-hud__bottom { margin-top: auto; }
+  .ar-move__row { width: auto; }
 }

@@ -19,7 +19,11 @@ import { useEffect, useRef } from 'react'
 import { useFrame, useThree } from '@react-three/fiber'
 import * as THREE from 'three'
 import { useXR, useXRHitTest, useRequestXRAnchor, useXRStore } from '@react-three/xr'
-import Office, { ROOMS, INTERACTION_POINTS, WALL_HEIGHT } from '../scenes/Office'
+import Office, { ROOMS, INTERACTION_IDS, INTERACTION_POINTS, WALL_HEIGHT } from '../scenes/Office'
+import ARPlayer from './ARPlayer'
+
+// 'receptionist-desk' from Checkpoint 2 onward, 'receptionist' in older Office builds
+const RECEPTION_ID = INTERACTION_IDS.RECEPTIONIST_DESK ?? INTERACTION_IDS.RECEPTIONIST
 
 export const AR_DEFAULT_SCALE = 0.08 // 30 × 20 m office → 2.4 × 1.6 m miniature
 export const AR_MIN_SCALE = 0.02
@@ -64,7 +68,7 @@ export const AR_HOTSPOTS = [
     center: [rz[0] - 0.3, 1.1, rz[2]],
     size: [3.9, 2.4, 3.2],
   },
-  roomHotspot('reception', 'reception', 'Reception', 'Front desk and waiting area. The AI receptionist greets visitors and routes them around the branch.', 'receptionist'),
+  roomHotspot('reception', 'reception', 'Reception', 'Front desk and waiting area. The AI receptionist greets visitors and routes them around the branch.', RECEPTION_ID),
   roomHotspot('conference', 'conference-room', 'Conference Room', 'Nine-seat meeting table with projector screen and whiteboard.', 'conference-room'),
   roomHotspot('workspace', 'workspace', 'Main Workspace', 'The bullpen: Sales and Accounting desk pods, copier and filing cabinets.', null),
   roomHotspot('manager', 'manager-cabin', 'Manager Cabin', "The Regional Manager's glass-walled office.", null),
@@ -182,8 +186,14 @@ function HitTester({ hitRef }) {
  *   onPlaced({ anchored })   office placed
  *   onSelect(hotspot|null)   tap on the placed office
  *   apiRef           receives { place(), reset() } for the DOM overlay buttons
+ *   joystickRef      { x, y } stick input from <ARJoystick/> (drives the player once placed)
+ *   playerApiRef     receives { respawn() } from <ARPlayer/>
+ *   onNearChange     nearest interaction point ({ id, label } | null) as the player walks
  */
-export default function ARPlacement({ phase, scale, rotation, selectedId, onHitChange, onPlaced, onSelect, apiRef }) {
+export default function ARPlacement({
+  phase, scale, rotation, selectedId, onHitChange, onPlaced, onSelect, apiRef,
+  joystickRef, playerApiRef, onNearChange,
+}) {
   const session = useXR((s) => s.session)
   const store = useXRStore()
   const requestAnchor = useRequestXRAnchor()
@@ -237,6 +247,7 @@ export default function ARPlacement({ phase, scale, rotation, selectedId, onHitC
   useEffect(() => {
     if (!session) {
       reset()
+      playerApiRef?.current?.respawn()
       hitRef.current.has = false
       lastHitReported.current = false
     }
@@ -347,7 +358,17 @@ export default function ARPlacement({ phase, scale, rotation, selectedId, onHitC
           showGround={false}
           showCeilingLights={false}
           cutaway
-        />
+        >
+          {/* player lives in office-local space → same coordinates, anchor and scale as the office */}
+          <ARPlayer
+            inputRef={joystickRef}
+            enabled={Boolean(session) && phase === 'placed'}
+            officeRef={officeRef}
+            showBeacon={Boolean(session) && phase === 'placed'}
+            apiRef={playerApiRef}
+            onNearChange={onNearChange}
+          />
+        </Office>
         <SelectionHighlight hotspot={session && phase === 'placed' ? selected : null} />
       </group>
     </>

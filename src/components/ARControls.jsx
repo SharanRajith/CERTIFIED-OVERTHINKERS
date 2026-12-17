@@ -7,6 +7,7 @@
  * selects a room behind it.
  */
 import { useEffect, useRef } from 'react'
+import ARJoystick from './ARJoystick'
 
 export default function ARControls({
   phase,
@@ -20,6 +21,9 @@ export default function ARControls({
   onRotate,
   onCloseInfo,
   onExit,
+  joystickRef,
+  nearInteraction,
+  onRespawn,
 }) {
   const rootRef = useRef(null)
 
@@ -67,7 +71,7 @@ export default function ARControls({
       {placed && !selected && (
         <div className="ar-hud__hint ar-hud__hint--success" data-ar-ui aria-live="polite">
           <strong>✓ Office placed{anchored ? ' and anchored' : ''}</strong>
-          <span>Tap Reception, the Conference Room, the Memory Wall or the RE:JOIN Zone to identify it.</span>
+          <span>Drag the joystick to walk the employee. Tap a room to identify it.</span>
         </div>
       )}
 
@@ -84,6 +88,22 @@ export default function ARControls({
             <code className="ar-info__id">interaction id: {selected.interactionId}</code>
           )}
         </section>
+      )}
+
+      {placed && joystickRef && (
+        <div className="ar-move">
+          {nearInteraction && (
+            <div className="ar-near" data-ar-ui aria-live="polite">
+              Near: <strong>{nearInteraction.label}</strong>
+            </div>
+          )}
+          <div className="ar-move__row">
+            <ARJoystick inputRef={joystickRef} />
+            <button type="button" className="ar-btn ar-btn--ghost ar-move__respawn" data-ar-ui onClick={onRespawn}>
+              Back to entrance
+            </button>
+          </div>
+        </div>
       )}
 
       <footer className="ar-hud__bottom">

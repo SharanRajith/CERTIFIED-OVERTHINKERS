@@ -1,0 +1,166 @@
+/* AR experience styles (launcher, intro page, in-session DOM overlay). Mobile-first. */
+
+.ar-launch {
+  display: inline-flex;
+  align-items: center;
+  gap: 12px;
+  padding: 14px 22px;
+  border: 1px solid rgba(25, 194, 176, 0.65);
+  border-radius: 16px;
+  background: linear-gradient(135deg, #0d6f66, #19c2b0);
+  color: #fff;
+  font: 600 14px/1.2 Inter, system-ui, sans-serif;
+  cursor: pointer;
+  box-shadow: 0 10px 30px rgba(25, 194, 176, 0.35);
+  text-align: left;
+}
+.ar-launch:hover { filter: brightness(1.08); }
+.ar-launch:focus-visible { outline: 3px solid #ffd34d; outline-offset: 3px; }
+.ar-launch__icon { font-size: 24px; line-height: 1; }
+.ar-launch__text { display: flex; flex-direction: column; gap: 3px; }
+.ar-launch__text strong { letter-spacing: 0.06em; font-size: 15px; }
+.ar-launch__text small { opacity: 0.85; font-weight: 500; font-size: 12px; }
+.ar-launch--floating {
+  position: fixed;
+  right: max(24px, env(safe-area-inset-right));
+  bottom: max(24px, env(safe-area-inset-bottom));
+  z-index: 1000;
+}
+@media (max-width: 640px) {
+  .ar-launch--floating { left: 16px; right: 16px; bottom: max(16px, env(safe-area-inset-bottom)); justify-content: center; }
+}
+
+.ar-loading {
+  position: fixed; inset: 0; display: grid; place-items: center;
+  background: #0b1326; color: #cfe3ff; font: 500 16px Inter, system-ui, sans-serif;
+}
+
+/* ---------- intro page ---------- */
+.ar-page { position: fixed; inset: 0; background: #0b1326; overflow: hidden; }
+.ar-canvas { position: absolute !important; inset: 0; }
+.ar-intro {
+  position: absolute; inset: 0; display: flex; align-items: flex-end; justify-content: center;
+  padding: max(16px, env(safe-area-inset-top)) 16px max(16px, env(safe-area-inset-bottom));
+  pointer-events: none; overflow-y: auto;
+}
+.ar-intro__card {
+  pointer-events: auto; width: 100%; max-width: 520px;
+  background: rgba(10, 18, 38, 0.86); backdrop-filter: blur(10px);
+  border: 1px solid rgba(255, 255, 255, 0.12); border-radius: 20px;
+  padding: 22px 20px; color: #e8efff; font: 400 15px/1.5 Inter, system-ui, sans-serif;
+  box-shadow: 0 20px 60px rgba(0, 0, 0, 0.45);
+}
+.ar-intro__kicker { font-size: 11px; letter-spacing: 0.14em; color: #19c2b0; font-weight: 700; }
+.ar-intro__card h1 { margin: 6px 0 8px; font-size: clamp(22px, 5vw, 28px); line-height: 1.2; color: #fff; }
+.ar-intro__card p { margin: 0 0 14px; color: #b9c7e4; }
+.ar-intro__actions { display: flex; flex-direction: column; gap: 10px; margin: 14px 0; }
+.ar-intro__steps { margin: 0; padding-left: 20px; color: #9fb0d3; font-size: 13px; }
+.ar-intro__steps li { margin: 3px 0; }
+@media (min-width: 900px) { .ar-intro { align-items: center; justify-content: flex-start; padding-left: 6vw; } }
+
+.ar-support { padding: 10px 12px; border-radius: 12px; font-size: 13.5px; font-weight: 500; }
+.ar-support--checking { background: rgba(255, 255, 255, 0.08); color: #cfd8ea; }
+.ar-support--supported { background: rgba(25, 194, 176, 0.16); color: #7ff0e2; }
+.ar-support--unsupported { background: rgba(255, 196, 61, 0.14); color: #ffd98a; }
+.ar-error { margin-top: 10px; padding: 10px 12px; border-radius: 12px; background: rgba(255, 82, 82, 0.15); color: #ffb3b3; font-size: 13.5px; }
+
+/* ---------- buttons ---------- */
+.ar-btn {
+  min-height: 48px; padding: 0 18px; border-radius: 14px; border: 1px solid transparent;
+  font: 700 15px/1 Inter, system-ui, sans-serif; letter-spacing: 0.04em; cursor: pointer;
+  color: #fff; background: rgba(255, 255, 255, 0.12); touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+}
+.ar-btn:disabled { opacity: 0.45; cursor: not-allowed; }
+.ar-btn:focus-visible { outline: 3px solid #ffd34d; outline-offset: 2px; }
+.ar-btn--primary { background: linear-gradient(135deg, #0d6f66, #19c2b0); box-shadow: 0 8px 24px rgba(25, 194, 176, 0.35); }
+.ar-btn--ghost { background: rgba(10, 18, 38, 0.72); border-color: rgba(255, 255, 255, 0.28); }
+.ar-btn--xl { min-height: 56px; font-size: 16px; width: 100%; }
+.ar-btn--wide { width: 100%; }
+.ar-btn--round { width: 56px; min-height: 56px; padding: 0; border-radius: 50%; font-size: 24px; background: rgba(10, 18, 38, 0.72); border-color: rgba(255, 255, 255, 0.28); }
+.ar-btn--icon { width: 40px; min-height: 40px; padding: 0; border-radius: 50%; font-size: 22px; }
+
+/* ---------- in-session overlay ---------- */
+.ar-overlay-root { position: fixed; inset: 0; pointer-events: none; }
+.ar-hud {
+  position: fixed; inset: 0; display: flex; flex-direction: column; justify-content: space-between;
+  padding: max(12px, env(safe-area-inset-top)) max(12px, env(safe-area-inset-right))
+    max(16px, env(safe-area-inset-bottom)) max(12px, env(safe-area-inset-left));
+  pointer-events: none; color: #fff; font: 400 14px/1.4 Inter, system-ui, sans-serif;
+}
+.ar-hud [data-ar-ui] { pointer-events: auto; }
+.ar-hud__top { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
+.ar-hud__brand {
+  display: flex; flex-direction: column; padding: 8px 12px; border-radius: 12px;
+  background: rgba(10, 18, 38, 0.72);
+}
+.ar-hud__brand strong { letter-spacing: 0.08em; font-size: 14px; }
+.ar-hud__brand span { font-size: 11px; opacity: 0.8; }
+.ar-hud__hint {
+  align-self: center; margin-top: 12px; max-width: 420px; display: flex; flex-direction: column; align-items: center;
+  gap: 4px; text-align: center; padding: 12px 16px; border-radius: 16px; background: rgba(10, 18, 38, 0.78);
+}
+.ar-hud__hint strong { font-size: 16px; }
+.ar-hud__hint span { font-size: 13px; opacity: 0.88; }
+.ar-hud__hint--success { border: 1px solid rgba(25, 194, 176, 0.6); }
+.ar-scan-icon {
+  width: 34px; height: 22px; border: 3px solid #19c2b0; border-radius: 6px; margin-bottom: 4px;
+  animation: ar-sweep 1.6s ease-in-out infinite alternate;
+}
+@keyframes ar-sweep { from { transform: translateX(-18px) rotate(-8deg); } to { transform: translateX(18px) rotate(8deg); } }
+
+.ar-hud__bottom { margin-top: auto; display: flex; flex-direction: column; align-items: center; gap: 10px; width: 100%; max-width: 440px; align-self: center; }
+.ar-hud__row { display: flex; align-items: center; justify-content: center; gap: 12px; width: 100%; }
+.ar-hud__row .ar-btn--primary { flex: 1; min-height: 56px; }
+.ar-hud__scale {
+  min-width: 98px; min-height: 48px; text-align: center; padding: 8px 12px; border-radius: 12px;
+  background: rgba(10, 18, 38, 0.78); border: 1px solid rgba(25, 194, 176, 0.45);
+  font-weight: 700; font-size: 13px; font-variant-numeric: tabular-nums;
+}
+.ar-hud__actions { width: 100%; display: flex; justify-content: center; }
+
+.ar-info {
+  align-self: center; width: 100%; max-width: 440px; margin-top: 12px; padding: 14px 16px; border-radius: 16px;
+  background: rgba(10, 18, 38, 0.9); border: 1px solid rgba(255, 211, 77, 0.6);
+}
+.ar-info__head { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+.ar-info h2 { margin: 0; font-size: 18px; color: #ffd34d; }
+.ar-info p { margin: 6px 0 8px; font-size: 14px; color: #dbe5fb; }
+.ar-info__id { font: 500 12px 'JetBrains Mono', ui-monospace, monospace; color: #7ff0e2; }
+
+/* ---------- player movement (joystick) ---------- */
+.ar-move { margin-top: auto; display: flex; flex-direction: column; align-items: flex-start; gap: 8px; width: 100%; max-width: 440px; align-self: center; }
+.ar-move + .ar-hud__bottom { margin-top: 10px; }
+.ar-move__row { display: flex; align-items: flex-end; justify-content: space-between; gap: 12px; width: 100%; }
+.ar-move__respawn { min-height: 44px; font-size: 13px; }
+.ar-near {
+  padding: 6px 12px; border-radius: 999px; background: rgba(10, 18, 38, 0.8);
+  border: 1px solid rgba(25, 194, 176, 0.7); font-size: 13px; color: #fff; text-align: left;
+}
+.ar-near--btn { cursor: pointer; max-width: 100%; }
+.ar-near strong { color: #7ff0e2; }
+.ar-joystick { display: flex; flex-direction: column; align-items: center; gap: 4px; touch-action: none; user-select: none; -webkit-user-select: none; }
+.ar-joystick__base {
+  position: relative; width: 132px; height: 132px; border-radius: 50%; touch-action: none;
+  background: radial-gradient(circle, rgba(25, 194, 176, 0.18) 0 38%, rgba(10, 18, 38, 0.55) 39% 100%);
+  border: 2px solid rgba(255, 255, 255, 0.45); box-shadow: 0 6px 20px rgba(0, 0, 0, 0.35);
+  display: grid; place-items: center;
+}
+.ar-joystick__base.is-active { border-color: #19c2b0; }
+.ar-joystick__knob {
+  width: 58px; height: 58px; border-radius: 50%; pointer-events: none;
+  background: radial-gradient(circle at 35% 30%, #ffffff, #c9d6ee 60%, #8fa3c7);
+  box-shadow: 0 3px 10px rgba(0, 0, 0, 0.45); will-change: transform;
+}
+.ar-joystick__label { font-size: 11px; letter-spacing: 0.08em; text-transform: uppercase; opacity: 0.85; text-shadow: 0 1px 3px #000; }
+
+@media (orientation: landscape) and (max-height: 500px) {
+  .ar-hud__hint, .ar-info { max-width: 360px; align-self: flex-start; }
+  .ar-hud__bottom { align-self: flex-end; width: auto; }
+  .ar-move {
+    position: fixed; width: auto; align-self: auto;
+    left: max(12px, env(safe-area-inset-left)); bottom: max(12px, env(safe-area-inset-bottom));
+  }
+  .ar-move + .ar-hud__bottom { margin-top: auto; }
+  .ar-move__row { width: auto; }
+}

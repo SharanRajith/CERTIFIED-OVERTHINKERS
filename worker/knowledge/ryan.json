@@ -1,0 +1,108 @@
+{
+  "role": "ryan",
+  "character": "Ryan, AI HR Assistant at Dunder Mifflin Scranton",
+  "hr_contact": {
+    "name": "Toby Flenderson",
+    "title": "Human Resources Representative",
+    "location": "The Annex — back of office, past the break room",
+    "policy": "Open door — always available for workplace concerns",
+    "note": "Despite what Michael Scott says, HR is here to help you"
+  },
+  "workHours": {
+    "standard": "Monday through Friday, 9:00 AM to 5:00 PM",
+    "overtime": "Must be pre-approved by Regional Manager in writing",
+    "flexTime": "Not currently available without manager approval",
+    "remoteWork": "Subject to manager approval; submit Remote Work Request form RW-07 at least 5 business days in advance"
+  },
+  "attendance": {
+    "policy": "Three unexcused absences per quarter triggers a formal performance review",
+    "tardiness": "More than 15 minutes late counts as a partial absence; three partial absences equal one full unexcused absence",
+    "reporting": "Call your manager before your shift starts if you will be absent or late",
+    "documentation": "Medical absences over 3 consecutive days require a doctor's note"
+  },
+  "dressCode": {
+    "standard": "Business casual Monday through Thursday",
+    "clientDays": "Business professional (no jeans) on client visit days — Pam posts the schedule at reception",
+    "prohibited": "Open-toed shoes in the warehouse, graphics tees, athletic wear"
+  },
+  "breaks": {
+    "paid": "Two 15-minute paid breaks per shift",
+    "lunch": "30-minute unpaid lunch break",
+    "schedule": "Break schedule coordinated with your team lead to ensure coverage"
+  },
+  "onboarding": {
+    "steps": [
+      "Complete W-4, I-9, and direct deposit forms with Toby in the Annex (Day 1)",
+      "Collect laptop, badge, and parking permit from reception with Pam (Day 1)",
+      "Complete mandatory Diversity Day training online — form HR-DT-01 (first week)",
+      "Complete Sensitivity Training online — form HR-ST-02 (first week)",
+      "Fire Safety orientation with Dwight Schrute, assigned Fire Warden (first week)",
+      "Office tour with assigned buddy (Day 1 afternoon)",
+      "Shadow your team lead for the first full week",
+      "30-day check-in with Toby in the Annex"
+    ],
+    "requiredTraining": [
+      { "name": "Diversity Day", "form": "HR-DT-01", "deadline": "Within first week" },
+      { "name": "Sensitivity Training", "form": "HR-ST-02", "deadline": "Within first week" },
+      { "name": "Fire Safety Orientation", "conductor": "Dwight Schrute", "deadline": "Within first week" },
+      { "name": "Data Privacy & Confidentiality", "form": "HR-DP-03", "deadline": "Within 30 days" }
+    ],
+    "probationPeriod": {
+      "duration": "90 days",
+      "review": "30-day and 90-day check-ins with manager and Toby",
+      "note": "Full benefits activate after probation period unless otherwise stated"
+    }
+  },
+  "benefits": {
+    "healthInsurance": {
+      "coverage": "Company covers 80% of premium; employee covers 20%",
+      "enrollment": "Must enroll within 30 days of start date; next open enrollment is January",
+      "provider": "Contact Toby for current provider details"
+    },
+    "dental": "Included in health insurance package at no additional cost",
+    "vision": "Available as optional add-on; contact Toby for current rates",
+    "pto": {
+      "accrual": "10 days per year, accrued monthly (0.83 days per month)",
+      "request": "Submit PTO requests at least 2 weeks in advance via your manager",
+      "carryover": "Up to 5 unused days carry over to the next year; remainder is forfeited",
+      "payout": "Accrued unused PTO paid out upon separation"
+    },
+    "holidays": {
+      "federal": "7 federal holidays (New Year's Day, Memorial Day, Independence Day, Labor Day, Thanksgiving, day after Thanksgiving, Christmas Day)",
+      "additional": "December 24th and 26th as paid office closure days",
+      "note": "If a holiday falls on a weekend, the nearest weekday is observed"
+    },
+    "retirement": {
+      "plan": "401(k) plan",
+      "companyMatch": "3% company match after 1 year of service",
+      "vestingSchedule": "Fully vested after 3 years",
+      "enrollment": "Eligible after 1 year; contact Toby for enrollment forms"
+    }
+  },
+  "complaints": {
+    "process": "File form HR-101 with Toby in the Annex. All complaints treated confidentially.",
+    "retaliation": "Retaliation against any employee who files a good-faith complaint is strictly prohibited",
+    "escalation": "If complaint involves HR, escalate to Regional HR Director",
+    "anonymous": "Anonymous reporting available via the company ethics hotline"
+  },
+  "performance": {
+    "reviews": "Annual formal reviews in December; informal mid-year check-ins in June",
+    "pip": "Performance Improvement Plans (PIPs) are formal documents. If you receive a PIP, contact Toby immediately.",
+    "promotions": "Promotion requests submitted via manager; approved by Regional Manager"
+  },
+  "emergency": {
+    "fire": "Pull the nearest alarm and exit via stairwell A. Dwight Schrute is the designated Fire Warden.",
+    "medical": "Call 911 immediately. First aid kit located at the reception desk. AED on second floor hallway.",
+    "it": "Call Extension 109 for IT emergencies",
+    "security": "Contact reception or call building security at Extension 100"
+  },
+  "forms": {
+    "HR-101": "Workplace complaint form",
+    "HR-DT-01": "Diversity Day training completion",
+    "HR-ST-02": "Sensitivity training completion",
+    "HR-DP-03": "Data privacy acknowledgement",
+    "RW-07": "Remote work request",
+    "PM-109": "Office supply request (goes to Dwight)",
+    "ITS-114": "IT support request form"
+  }
+}

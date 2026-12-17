@@ -1,0 +1,16 @@
+# ─────────────────────────────────────────────────────────────────
+# RE:JOIN AI Worker — local development secrets
+# Copy this file to .dev.vars — it is listed in .gitignore and
+# MUST NOT be committed to version control.
+#
+# Used by `wrangler dev` to inject secrets into the Worker locally.
+# Production secrets are set in the Cloudflare dashboard.
+# ─────────────────────────────────────────────────────────────────
+
+# Comma-separated allowed CORS origins, or * to allow all.
+# * is correct for local development and hackathon demos.
+ALLOWED_ORIGINS=*
+
+# Override the AI model (optional — defaults to wrangler.toml value).
+# Run `npm run models` to list available models on your account.
+# AI_MODEL=@cf/meta/llama-3.1-8b-instruct

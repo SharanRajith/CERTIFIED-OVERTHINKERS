@@ -16,7 +16,11 @@
  *          |              :  (open)     (open)  :                |
  *   z=10   +-----[ENTRANCE]---------------------+----------------+
  */
-import { Box, MAT, GEO } from './Furniture'
+import { useEffect } from 'react'
+import { useThree } from '@react-three/fiber'
+import * as THREE from 'three'
+import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js'
+import { Box, WorldBox, MAT, GEO } from './Furniture'
 
 /* ------------------------------------------------------------------ */
 /* Layout constants (exported for collision / navigation / AI teams)   */
@@ -108,16 +112,17 @@ export function Floors() {
   return (
     <group name="floors">
       {/* outside ground + sidewalk + entrance mat */}
-      <Box position={[0, -0.06, 0]} size={[90, 0.05, 70]} material={MAT.ground} shadow={false} />
-      <Box position={[-10.5, -0.03, 11.6]} size={[6, 0.04, 3]} material={MAT.plastic} shadow={false} />
+      <WorldBox position={[0, -0.06, 0]} size={[90, 0.05, 70]} tile={6} material={MAT.ground} shadow={false} />
+      <WorldBox position={[-10.5, -0.03, 11.6]} size={[6, 0.04, 3]} tile={2} material={MAT.concrete} shadow={false} />
       <Box position={[-10.5, 0.004, 10.7]} size={[1.8, 0.01, 0.9]} material={MAT.mat} shadow={false} />
       {Object.values(ROOMS).map((r) => (
-        <Box
+        <WorldBox
           key={r.id}
           name={`floor:${r.id}`}
           userData={{ roomId: r.id }}
           position={[r.center[0], -0.025, r.center[2]]}
           size={[r.size[0], 0.05, r.size[1]]}
+          tile={r.floor.startsWith('tile') ? 1.2 : 1}
           material={MAT[r.floor]}
           shadow={false}
         />
@@ -176,12 +181,13 @@ export function Walls({ cutaway = true }) {
         // exterior side walls are shortened so the corners do not overlap the north/south walls
         const l = s.exterior && !alongX ? length - WALL_THICKNESS : length
         return (
-          <Box
+          <WorldBox
             key={s.id}
             name={`wall:${s.id}`}
             userData={{ collider: true, type: 'wall' }}
             position={[cx, height / 2, cz]}
             size={alongX ? [l + (s.exterior ? WALL_THICKNESS : 0), height, WALL_THICKNESS] : [WALL_THICKNESS, height, l]}
+            tile={2}
             material={s.exterior ? MAT.wall : MAT.wallInterior}
           />
         )
@@ -331,10 +337,45 @@ export function OfficeLighting({ shadows = true }) {
   )
 }
 
+/* ------------------------------------------------------------------ */
+/* Reflections: one small pre-filtered environment map (RoomEnvironment */
+/* via PMREM) applied ONLY to glossy materials — glass, window panes,   */
+/* metal, screens, counter tops. Matte surfaces are unaffected.         */
+/* ------------------------------------------------------------------ */
+const REFLECTIVE = [
+  ['glass', 1.6], ['sky', 0.6], ['metal', 0.45], ['darkMetal', 0.4], ['cabinet', 0.2], ['fridge', 0.4],
+  ['counterTop', 0.6], ['screen', 0.5], ['screenOff', 0.8], ['leather', 0.35], ['waterBlue', 0.8],
+]
+
+export function ReflectionEnvironment() {
+  const gl = useThree((s) => s.gl)
+  useEffect(() => {
+    const pmrem = new THREE.PMREMGenerator(gl)
+    const room = new RoomEnvironment()
+    const envMap = pmrem.fromScene(room, 0.04).texture
+    REFLECTIVE.forEach(([key, intensity]) => {
+      MAT[key].envMap = envMap
+      MAT[key].envMapIntensity = intensity
+      MAT[key].needsUpdate = true
+    })
+    room.traverse((o) => o.geometry && o.geometry.dispose())
+    pmrem.dispose()
+    return () => {
+      REFLECTIVE.forEach(([key]) => {
+        MAT[key].envMap = null
+        MAT[key].needsUpdate = true
+      })
+      envMap.dispose()
+    }
+  }, [gl])
+  return null
+}
+
 /** Complete shell: floors + walls + windows + doors + ceiling lights. */
-export default function OfficeEnvironment({ cutaway = true, showCeilingLights = true }) {
+export default function OfficeEnvironment({ cutaway = true, showCeilingLights = true, reflections = true }) {
   return (
     <group name="office-environment">
+      {reflections && <ReflectionEnvironment />}
       <Floors />
       <Walls cutaway={cutaway} />
       <Windows />

@@ -26,55 +26,225 @@ export const GEO = {
 }
 
 /* ------------------------------------------------------------------ */
+/* Procedural textures (generated once on canvases, no image assets)   */
+/* ------------------------------------------------------------------ */
+// Detail textures are greyscale (≈0.8–1.0) stored as linear data, so ONE texture can be
+// shared by many materials and tinted by each material's colour. Total ≈ 2.5 MB of GPU memory.
+const HAS_DOM = typeof document !== 'undefined'
+
+function rng(seed) {
+  let a = seed >>> 0
+  return () => {
+    a = (a + 0x6d2b79f5) >>> 0
+    let t = Math.imul(a ^ (a >>> 15), 1 | a)
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296
+  }
+}
+
+/** Tileable value noise: returns n(x, y) in [0,1] for pixel coords, wrapping every `size` px. */
+function makeNoise(size, cells, seed) {
+  const r = rng(seed)
+  const grid = Array.from({ length: cells * cells }, r)
+  const at = (i, j) => grid[((j + cells) % cells) * cells + ((i + cells) % cells)]
+  const s = (t) => t * t * (3 - 2 * t)
+  return (x, y) => {
+    const fx = (x / size) * cells
+    const fy = (y / size) * cells
+    const i = Math.floor(fx)
+    const j = Math.floor(fy)
+    const u = s(fx - i)
+    const v = s(fy - j)
+    const a = at(i, j) + (at(i + 1, j) - at(i, j)) * u
+    const b = at(i, j + 1) + (at(i + 1, j + 1) - at(i, j + 1)) * u
+    return a + (b - a) * v
+  }
+}
+
+/** Builds a greyscale texture from fn(x, y) → value in [0,1]. */
+function greyTexture(size, fn, repeat = [1, 1]) {
+  if (!HAS_DOM) return null
+  const canvas = document.createElement('canvas')
+  canvas.width = canvas.height = size
+  const ctx = canvas.getContext('2d')
+  const img = ctx.createImageData(size, size)
+  for (let y = 0; y < size; y++)
+    for (let x = 0; x < size; x++) {
+      const v = Math.max(0, Math.min(255, fn(x, y) * 255))
+      const k = (y * size + x) * 4
+      img.data[k] = img.data[k + 1] = img.data[k + 2] = v
+      img.data[k + 3] = 255
+    }
+  ctx.putImageData(img, 0, 0)
+  const tex = new THREE.CanvasTexture(canvas)
+  tex.wrapS = tex.wrapT = THREE.RepeatWrapping
+  tex.colorSpace = THREE.NoColorSpace
+  tex.anisotropy = 8
+  tex.repeat.set(repeat[0], repeat[1])
+  return tex
+}
+
+function buildTextures() {
+  // wood grain: bands run along U (the long side of desk tops / panels)
+  const wn = makeNoise(256, 8, 11)
+  const wf = makeNoise(256, 64, 12)
+  const wood = greyTexture(256, (x, y) => {
+    const t = (y / 256) * 9 + wn(x, y) * 1.3 + 0.25 * Math.sin((x / 256) * Math.PI * 4)
+    const ring = 0.5 + 0.5 * Math.sin(t * Math.PI * 2)
+    const fibre = wf(x * 0.25, y * 4) // long thin streaks
+    const line = ring < 0.06 ? -0.12 : 0
+    return 0.64 + 0.24 * ring * ring + 0.12 * fibre + line
+  })
+
+  // woven fabric (cubicle panels, chairs, sofas)
+  const fn = makeNoise(128, 16, 21)
+  const fabric = greyTexture(
+    128,
+    (x, y) => 0.74 + ((x + (y % 2)) % 2 ? 0.1 : 0) + ((y >> 1) % 2 ? 0.04 : 0) + fn(x, y) * 0.12,
+    [3, 3],
+  )
+
+  // carpet: fine speckle + mottling + faint carpet-tile seams (texture = 1 m, tiles 0.5 m)
+  const cr = rng(31)
+  const cn = makeNoise(256, 8, 32)
+  const carpet = greyTexture(256, (x, y) => {
+    const seam = x % 128 < 2 || y % 128 < 2 ? -0.1 : 0
+    const turn = ((x >> 7) + (y >> 7)) % 2 ? 0.05 : 0 // alternating carpet-tile pile direction
+    return 0.72 + cr() * 0.16 + cn(x, y) * 0.08 + seam + turn
+  })
+
+  // floor tiles: 2 × 2 tiles with grout (texture = 1.2 m → 0.6 m tiles)
+  const tr = rng(41)
+  const tn = makeNoise(256, 4, 42)
+  const tile = greyTexture(256, (x, y) => {
+    const gx = x % 128
+    const gy = y % 128
+    if (gx < 2 || gy < 2) return 0.6
+    const shade = ((x >> 7) + (y >> 7)) % 2 ? 0.02 : 0
+    return 0.93 + tn(x, y) * 0.05 + cr() * 0.015 - shade + (gx < 4 || gy < 4 ? 0.03 : 0) - tr() * 0.005
+  })
+
+  // painted wall: very subtle roller mottling (texture = 2 m)
+  const pn = makeNoise(256, 6, 51)
+  const pr = rng(52)
+  const paint = greyTexture(256, (x, y) => 0.92 + pn(x, y) * 0.065 + pr() * 0.018)
+
+  // leather: soft grain + creases
+  const ln = makeNoise(128, 32, 61)
+  const lc = makeNoise(128, 6, 62)
+  const leather = greyTexture(128, (x, y) => 0.82 + ln(x, y) * 0.1 + Math.abs(lc(x, y) - 0.5) * 0.16, [2, 2])
+
+  // brushed metal: horizontal streaks
+  const mr = rng(71)
+  const rows = Array.from({ length: 128 }, mr)
+  const mn = makeNoise(128, 32, 72)
+  const brushed = greyTexture(128, (x, y) => 0.86 + rows[y] * 0.08 + mn(x * 0.1, y) * 0.06)
+
+  // speckle (granite counter tops, asphalt, concrete)
+  const sr = rng(81)
+  const sn = makeNoise(256, 16, 82)
+  const speckle = greyTexture(256, (x, y) => {
+    const r = sr()
+    return 0.78 + sn(x, y) * 0.12 + (r > 0.97 ? 0.18 : r < 0.03 ? -0.15 : r * 0.06)
+  })
+
+  // window view: sky gradient, clouds, distant tree line and parking lot (colour texture)
+  let sky = null
+  if (HAS_DOM) {
+    const c = document.createElement('canvas')
+    c.width = 256
+    c.height = 192
+    const g = c.getContext('2d')
+    const grad = g.createLinearGradient(0, 0, 0, 192)
+    grad.addColorStop(0, '#7fb6e6')
+    grad.addColorStop(0.62, '#d6ecfb')
+    g.fillStyle = grad
+    g.fillRect(0, 0, 256, 192)
+    const r = rng(91)
+    g.fillStyle = 'rgba(255,255,255,0.75)'
+    for (let i = 0; i < 7; i++) {
+      const x = r() * 256
+      const y = 20 + r() * 60
+      g.beginPath()
+      g.ellipse(x, y, 25 + r() * 30, 7 + r() * 6, 0, 0, Math.PI * 2)
+      g.fill()
+    }
+    g.fillStyle = '#4f6b45'
+    for (let x = -10; x < 270; x += 14) {
+      g.beginPath()
+      g.arc(x, 128 + r() * 6, 12 + r() * 8, 0, Math.PI * 2)
+      g.fill()
+    }
+    g.fillStyle = '#7a7f86'
+    g.fillRect(0, 140, 256, 52)
+    g.fillStyle = '#e8e8e0'
+    for (let x = 8; x < 256; x += 36) g.fillRect(x, 150, 3, 30)
+    sky = new THREE.CanvasTexture(c)
+    sky.colorSpace = THREE.SRGBColorSpace
+  }
+
+  return { wood, fabric, carpet, tile, paint, leather, brushed, speckle, sky }
+}
+
+export const TEX = buildTextures()
+
+/* ------------------------------------------------------------------ */
 /* Shared materials                                                    */
 /* ------------------------------------------------------------------ */
 const std = (color, opts = {}) =>
   new THREE.MeshStandardMaterial({ color, roughness: 0.8, metalness: 0, ...opts })
 
 export const MAT = {
-  wood: std('#8a5a33', { roughness: 0.6 }),
-  woodLight: std('#b98a5a', { roughness: 0.6 }),
-  woodDark: std('#5a3a22', { roughness: 0.55 }),
-  metal: std('#a9afb6', { roughness: 0.4, metalness: 0.5 }),
-  darkMetal: std('#4a4f56', { roughness: 0.5, metalness: 0.4 }),
+  wood: std('#9a6438', { roughness: 0.55, map: TEX.wood }),
+  woodLight: std('#cc9a66', { roughness: 0.55, map: TEX.wood }),
+  woodDark: std('#6a432a', { roughness: 0.5, map: TEX.wood }),
+  metal: std('#b8bec5', { roughness: 0.35, metalness: 0.7, map: TEX.brushed }),
+  darkMetal: std('#4e535b', { roughness: 0.45, metalness: 0.55, map: TEX.brushed }),
   black: std('#1c1d20', { roughness: 0.5 }),
   plastic: std('#c8cbcf', { roughness: 0.6 }),
   white: std('#f2f1ec'),
-  cabinet: std('#9aa0a6', { roughness: 0.55, metalness: 0.2 }),
-  chair: std('#2d333b'),
-  chairBlue: std('#34495e'),
-  chairRed: std('#7a2e2e'),
-  partition: std('#8794a3', { roughness: 0.95 }),
-  screen: std('#4f8fd6', { emissive: '#4f8fd6', emissiveIntensity: 0.9, roughness: 0.3 }),
-  screenOff: std('#111316', { roughness: 0.2 }),
-  glass: new THREE.MeshStandardMaterial({
-    color: '#a9d2ef', transparent: true, opacity: 0.28, roughness: 0.05, metalness: 0.1, depthWrite: false,
+  cabinet: std('#8d939b', { roughness: 0.55, metalness: 0.2, map: TEX.brushed }),
+  chair: std('#30363f', { roughness: 0.95, map: TEX.fabric }),
+  chairBlue: std('#3a5068', { roughness: 0.95, map: TEX.fabric }),
+  chairRed: std('#86333a', { roughness: 0.95, map: TEX.fabric }),
+  partition: std('#9099a5', { roughness: 1, map: TEX.fabric }),
+  screen: std('#4f8fd6', { emissive: '#4f8fd6', emissiveIntensity: 0.9, roughness: 0.15 }),
+  screenOff: std('#111316', { roughness: 0.12 }),
+  glass: new THREE.MeshPhysicalMaterial({
+    color: '#d4ecfa', transparent: true, opacity: 0.22, roughness: 0.03, metalness: 0,
+    clearcoat: 1, clearcoatRoughness: 0.05, envMapIntensity: 1.6, depthWrite: false,
   }),
-  sky: std('#cfe6f7', { emissive: '#bfe0f7', emissiveIntensity: 0.45, roughness: 0.1 }),
-  wall: std('#efe9dc', { roughness: 0.95 }),
-  wallInterior: std('#e8e2d2', { roughness: 0.95 }),
+  sky: std('#ffffff', {
+    map: TEX.sky, emissive: '#ffffff', emissiveMap: TEX.sky, emissiveIntensity: 0.55, roughness: 0.06, envMapIntensity: 0.6,
+  }),
+  wall: std('#f4eee2', { roughness: 0.92, map: TEX.paint }),
+  wallInterior: std('#efe9da', { roughness: 0.92, map: TEX.paint }),
   wallAccent: std('#1f3a68', { roughness: 0.9 }),
   baseboard: std('#6b5a48'),
-  carpet: std('#6c7884', { roughness: 1 }),
-  carpetConference: std('#56657a', { roughness: 1 }),
-  carpetManager: std('#7a6f63', { roughness: 1 }),
-  tile: std('#d9d3c5', { roughness: 0.7 }),
-  tileBreak: std('#cdd5cf', { roughness: 0.7 }),
-  ground: std('#55595e', { roughness: 1 }),
-  mat: std('#2b2f36', { roughness: 1 }),
-  door: std('#a8743f', { roughness: 0.6 }),
+  carpet: std('#76838f', { roughness: 1, map: TEX.carpet }),
+  carpetConference: std('#5e6e84', { roughness: 1, map: TEX.carpet }),
+  carpetManager: std('#857868', { roughness: 1, map: TEX.carpet }),
+  tile: std('#e6e0d2', { roughness: 0.45, map: TEX.tile }),
+  tileBreak: std('#d8e0da', { roughness: 0.45, map: TEX.tile }),
+  ground: std('#5c6066', { roughness: 1, map: TEX.speckle }),
+  concrete: std('#c3c3bd', { roughness: 0.95, map: TEX.speckle }),
+  mat: std('#2b2f36', { roughness: 1, map: TEX.carpet }),
+  rug: std('#27406b', { roughness: 1, map: TEX.fabric }),
+  door: std('#b47c44', { roughness: 0.55, map: TEX.wood }),
+  ledStrip: new THREE.MeshBasicMaterial({ color: '#ffe7b8', toneMapped: false }),
+  wallWasher: new THREE.MeshBasicMaterial({ color: '#fff3d6', transparent: true, opacity: 0.55, depthWrite: false }),
   red: std('#b23a3a'),
   yellow: std('#e5b93a'),
   foliage: std('#3f7a3c', { roughness: 0.9 }),
   foliageDark: std('#2f5f2e', { roughness: 0.9 }),
   pot: std('#9a5b34'),
-  cork: std('#b98b5b', { roughness: 1 }),
+  cork: std('#cf9c6c', { roughness: 1, map: TEX.speckle }),
   paperBox: std('#d8c7a3'),
   paper: std('#fbfbf8'),
-  fridge: std('#e9e9e6', { roughness: 0.35, metalness: 0.15 }),
-  counterTop: std('#3b3e42', { roughness: 0.3 }),
-  sofa: std('#4c5d70', { roughness: 0.95 }),
-  leather: std('#5b3b2a', { roughness: 0.6 }),
+  fridge: std('#ecece9', { roughness: 0.3, metalness: 0.2 }),
+  counterTop: std('#45484d', { roughness: 0.25, map: TEX.speckle }),
+  sofa: std('#52647a', { roughness: 0.95, map: TEX.fabric }),
+  leather: std('#6a4430', { roughness: 0.45, map: TEX.leather }),
   vending: std('#9c1f24', { roughness: 0.5 }),
   vendingBlue: std('#1f4f9c', { roughness: 0.5 }),
   coffee: std('#3a2416', { roughness: 0.2 }),
@@ -105,6 +275,32 @@ export function Cyl({ size = [1, 1, 1], material = MAT.plastic, shadow = true, .
   return (
     <mesh geometry={GEO.cyl} material={material} scale={size} castShadow={shadow} receiveShadow {...props} />
   )
+}
+
+/**
+ * Box whose UVs are in world units (1 UV = `tile` metres) so textures keep a real-world scale
+ * on large surfaces (floors, walls) instead of stretching. Geometries are cached by size.
+ */
+const worldGeoCache = new Map()
+export function worldBoxGeometry(w, h, d, tile = 1) {
+  const key = `${w}|${h}|${d}|${tile}`
+  if (worldGeoCache.has(key)) return worldGeoCache.get(key)
+  const g = new THREE.BoxGeometry(w, h, d)
+  const uv = g.attributes.uv
+  // BoxGeometry face order: +x, -x, +y, -y, +z, -z (4 vertices each)
+  const dims = [[d, h], [d, h], [w, d], [w, d], [w, h], [w, h]]
+  for (let f = 0; f < 6; f++)
+    for (let i = 0; i < 4; i++) {
+      const k = f * 4 + i
+      uv.setXY(k, (uv.getX(k) * dims[f][0]) / tile, (uv.getY(k) * dims[f][1]) / tile)
+    }
+  worldGeoCache.set(key, g)
+  return g
+}
+
+export function WorldBox({ size = [1, 1, 1], tile = 1, material = MAT.plastic, shadow = true, ...props }) {
+  const geometry = worldBoxGeometry(size[0], size[1], size[2], tile)
+  return <mesh geometry={geometry} material={material} castShadow={shadow} receiveShadow {...props} />
 }
 
 /* ------------------------------------------------------------------ */
@@ -158,6 +354,60 @@ export function Sign({ text, size = [2, 0.5], fg = '#1f3a68', bg = '#ffffff', tr
     [text, fg, bg, transparent, size[0], size[1]],
   )
   return <mesh geometry={GEO.plane} material={material} scale={[size[0], size[1], 1]} {...props} />
+}
+
+/** High-resolution branded company sign (navy panel, letter-spaced wordmark). Faces +Z. */
+let logoTexture = null
+function getLogoTexture() {
+  if (logoTexture || !HAS_DOM) return logoTexture
+  const W = 1024
+  const H = 288
+  const c = document.createElement('canvas')
+  c.width = W
+  c.height = H
+  const g = c.getContext('2d')
+  const bg = g.createLinearGradient(0, 0, 0, H)
+  bg.addColorStop(0, '#24467d')
+  bg.addColorStop(1, '#172f57')
+  g.fillStyle = bg
+  g.fillRect(0, 0, W, H)
+  g.strokeStyle = 'rgba(255,255,255,0.55)'
+  g.lineWidth = 3
+  g.strokeRect(14, 14, W - 28, H - 28)
+  g.fillStyle = '#ffffff'
+  g.textAlign = 'center'
+  g.textBaseline = 'middle'
+  let fs = 104
+  g.font = `bold ${fs}px Georgia, "Times New Roman", serif`
+  if ('letterSpacing' in g) g.letterSpacing = '6px'
+  while (g.measureText('DUNDER MIFFLIN').width > W - 110 && fs > 40) {
+    fs -= 4
+    g.font = `bold ${fs}px Georgia, "Times New Roman", serif`
+  }
+  g.fillText('DUNDER MIFFLIN', W / 2, 112)
+  if ('letterSpacing' in g) g.letterSpacing = '10px'
+  g.fillRect(W / 2 - 300, 172, 600, 3)
+  g.font = '38px Arial, Helvetica, sans-serif'
+  g.fillText('PAPER COMPANY, INC.', W / 2, 212)
+  g.font = 'italic 28px Georgia, serif'
+  if ('letterSpacing' in g) g.letterSpacing = '2px'
+  g.fillStyle = '#cfdcf0'
+  g.fillText('Scranton Branch', W / 2, 252)
+  logoTexture = new THREE.CanvasTexture(c)
+  logoTexture.colorSpace = THREE.SRGBColorSpace
+  logoTexture.anisotropy = 8
+  return logoTexture
+}
+
+export function LogoSign({ width = 3.9, ...props }) {
+  const material = useMemo(() => new THREE.MeshBasicMaterial({ map: getLogoTexture(), toneMapped: false }), [])
+  const h = (width * 288) / 1024
+  return (
+    <group {...props}>
+      <Box position={[0, 0, 0.02]} size={[width + 0.12, h + 0.12, 0.04]} material={MAT.metal} />
+      <mesh geometry={GEO.plane} material={material} position={[0, 0, 0.042]} scale={[width, h, 1]} />
+    </group>
+  )
 }
 
 /* ------------------------------------------------------------------ */
@@ -385,11 +635,15 @@ export function ReceptionDesk({ width = 2.6, ...props }) {
     <group {...props}>
       <Box position={[0, 0.74, 0]} size={[width - 0.2, 0.05, 0.8]} material={MAT.wood} />
       <Box position={[0, 0.56, 0.42]} size={[width, 1.12, 0.06]} material={MAT.woodLight} />
-      <Box position={[0, 1.14, 0.5]} size={[width + 0.1, 0.05, 0.32]} material={MAT.woodDark} />
+      <Box position={[0, 1.14, 0.5]} size={[width + 0.1, 0.05, 0.32]} material={MAT.counterTop} />
+      {/* warm LED strip under the counter lip + brushed-metal kick plate + navy accent band */}
+      <Box position={[0, 1.108, 0.63]} size={[width + 0.06, 0.015, 0.02]} material={MAT.ledStrip} shadow={false} />
+      <Box position={[0, 0.06, 0.456]} size={[width, 0.12, 0.012]} material={MAT.metal} shadow={false} />
+      <Box position={[0, 0.82, 0.452]} size={[width, 0.34, 0.008]} material={MAT.wallAccent} shadow={false} />
       <Box position={[width / 2 - 0.03, 0.56, 0]} size={[0.06, 1.12, 0.9]} material={MAT.woodLight} />
       <Box position={[-width / 2 + 0.03, 0.56, 0]} size={[0.06, 1.12, 0.9]} material={MAT.woodLight} />
       <Box position={[width / 2 - 0.35, 0.36, -0.02]} size={[0.45, 0.7, 0.7]} material={MAT.cabinet} />
-      <Sign text="RECEPTION" size={[1.2, 0.24]} position={[0, 0.82, 0.452]} fg="#ffffff" bg="#1f3a68" />
+      <Sign text="RECEPTION" size={[1.2, 0.24]} position={[0, 0.82, 0.458]} fg="#ffffff" bg="#1f3a68" />
     </group>
   )
 }

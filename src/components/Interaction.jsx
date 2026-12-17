@@ -1,46 +1,58 @@
 /**
  * Interaction.jsx — Central Interaction Registry, Proximity Detection &
- * 'Press E to interact' prompt (Member 2).
+ * 'Press E to interact' prompt (Member 2 — Checkpoint 2).
  *
- * Reads coordinates strictly from Member 1's INTERACTION_POINTS (no invented coordinates).
- * Prepared with metadata for Checkpoint 2 stable IDs:
- *   - 'receptionist-desk' (plus Checkpoint 1 'receptionist' fallback)
- *   - 'project-manager-desk'
- *   - 'hr-desk'
- *   - 'tech-desk'
- *   - 'conference-room'
- *   - 'memory-wall'
- *   - 'rejoin-zone'
+ * Uses Member 1's actual exports from ../scenes/Office:
+ *   INTERACTION_IDS, INTERACTION_POINTS, CHECKPOINT2_INTERACTION_IDS,
+ *   LEGACY_INTERACTION_ALIASES, resolveInteractionId,
+ *   getInteractionPoint, getNearbyInteraction
+ *
+ * Supports all seven stations:
+ *   - receptionist-desk (legacy alias 'receptionist' resolves to 'receptionist-desk')
+ *   - project-manager-desk
+ *   - hr-desk
+ *   - tech-desk
+ *   - conference-room
+ *   - memory-wall
+ *   - rejoin-zone
  */
 import { useRef } from 'react'
 import { useFrame } from '@react-three/fiber'
-import { INTERACTION_IDS, INTERACTION_POINTS } from '../scenes/Office'
+import {
+  INTERACTION_IDS,
+  INTERACTION_POINTS,
+  CHECKPOINT2_INTERACTION_IDS,
+  LEGACY_INTERACTION_ALIASES,
+  resolveInteractionId,
+  getInteractionPoint,
+  getNearbyInteraction,
+} from '../scenes/Office'
 
 export const STABLE_INTERACTION_IDS = Object.freeze({
-  RECEPTIONIST_DESK: 'receptionist-desk',
-  PROJECT_MANAGER_DESK: 'project-manager-desk',
-  HR_DESK: 'hr-desk',
-  TECH_DESK: 'tech-desk',
-  CONFERENCE_ROOM: 'conference-room',
-  MEMORY_WALL: 'memory-wall',
-  REJOIN_ZONE: 'rejoin-zone',
+  RECEPTIONIST_DESK: INTERACTION_IDS.RECEPTIONIST_DESK,
+  PROJECT_MANAGER_DESK: INTERACTION_IDS.PROJECT_MANAGER_DESK,
+  HR_DESK: INTERACTION_IDS.HR_DESK,
+  TECH_DESK: INTERACTION_IDS.TECH_DESK,
+  CONFERENCE_ROOM: INTERACTION_IDS.CONFERENCE_ROOM,
+  MEMORY_WALL: INTERACTION_IDS.MEMORY_WALL,
+  REJOIN_ZONE: INTERACTION_IDS.REJOIN_ZONE,
 })
 
+export {
+  CHECKPOINT2_INTERACTION_IDS,
+  LEGACY_INTERACTION_ALIASES,
+  resolveInteractionId,
+  getInteractionPoint,
+}
+
 /**
- * Central interaction metadata registry used to enrich Member 1's spatial
- * INTERACTION_POINTS without hard-coding coordinates or AI logic.
+ * Central interaction metadata registry keyed by canonical Checkpoint 2 IDs.
+ * Spatial coordinates always come from Member 1's INTERACTION_POINTS.
  */
 export const INTERACTION_REGISTRY = Object.freeze({
   [STABLE_INTERACTION_IDS.RECEPTIONIST_DESK]: {
     id: STABLE_INTERACTION_IDS.RECEPTIONIST_DESK,
-    label: 'Receptionist Desk',
-    subtitle: 'Branch concierge, visitor check-in & routing',
-    accentColor: '#2563eb',
-  },
-  // Checkpoint 1 compatibility entry until Member 1 & 4 switch ID to 'receptionist-desk'
-  [INTERACTION_IDS.RECEPTIONIST]: {
-    id: INTERACTION_IDS.RECEPTIONIST,
-    label: 'AI Receptionist',
+    label: 'Reception Desk',
     subtitle: 'Branch concierge, visitor check-in & routing',
     accentColor: '#2563eb',
   },
@@ -58,7 +70,7 @@ export const INTERACTION_REGISTRY = Object.freeze({
   },
   [STABLE_INTERACTION_IDS.TECH_DESK]: {
     id: STABLE_INTERACTION_IDS.TECH_DESK,
-    label: 'Tech Desk',
+    label: 'Tech Support Desk',
     subtitle: 'System architecture, tickets & engineering handoffs',
     accentColor: '#0284c7',
   },
@@ -82,27 +94,49 @@ export const INTERACTION_REGISTRY = Object.freeze({
   },
 })
 
-// Backwards-compatible alias for existing imports
+// Backward-compatible alias for earlier imports
 export const INTERACTION_META = INTERACTION_REGISTRY
 
 /**
- * Builds the standardized interaction event payload sent to frontend callbacks.
- * @returns {{ id: string, room: string, label: string, position: [number, number, number] }}
+ * Resolves any interaction point or ID (including legacy 'receptionist')
+ * into a standardized event payload with canonical ID:
+ *   { id, room, label, position }
  */
-export function createInteractionEvent(target) {
-  if (!target) return null
-  const meta = INTERACTION_REGISTRY[target.id] || {}
-  const pos = Array.isArray(target.position)
-    ? target.position
-    : Array.isArray(target.approach)
-      ? target.approach
-      : [0, 0, 0]
+export function createInteractionEvent(targetOrId) {
+  if (!targetOrId) return null
+
+  const rawId = typeof targetOrId === 'string' ? targetOrId : targetOrId.id
+  const canonicalId = resolveInteractionId(rawId)
+  const officePoint = getInteractionPoint(canonicalId)
+  const meta = INTERACTION_REGISTRY[canonicalId] || {}
+  const targetObj = typeof targetOrId === 'object' ? targetOrId : {}
+
+  const pos =
+    (Array.isArray(officePoint?.position) && officePoint.position) ||
+    (Array.isArray(targetObj.position) && targetObj.position) ||
+    (Array.isArray(officePoint?.approach) && officePoint.approach) ||
+    (Array.isArray(targetObj.approach) && targetObj.approach) ||
+    [0, 0, 0]
 
   return {
-    id: target.id,
-    room: target.room || 'workspace',
-    label: target.label || meta.label || target.id,
+    id: canonicalId,
+    room: officePoint?.room || targetObj.room || 'workspace',
+    label: officePoint?.label || meta.label || targetObj.label || canonicalId,
     position: [pos[0], pos[1], pos[2]],
+  }
+}
+
+function enrichPoint(point) {
+  if (!point) return null
+  const canonicalId = resolveInteractionId(point.id)
+  const meta = INTERACTION_REGISTRY[canonicalId] || {}
+  return {
+    ...point,
+    id: canonicalId,
+    label: point.label || meta.label || canonicalId,
+    subtitle: point.subtitle || meta.subtitle || point.description || '',
+    accentColor: point.accentColor || meta.accentColor || '#f0c419',
+    anchor: point.approach || point.position,
   }
 }
 
@@ -110,24 +144,21 @@ function normalizeInteractables(source) {
   const list = Array.isArray(source) ? source : Object.values(source || {})
   return list
     .filter((item) => item && (Array.isArray(item.approach) || Array.isArray(item.position)))
-    .map((item) => {
-      const meta = INTERACTION_REGISTRY[item.id] || {}
-      return {
-        ...item,
-        label: item.label || meta.label || item.id,
-        subtitle: item.subtitle || meta.subtitle || item.description || '',
-        accentColor: item.accentColor || meta.accentColor || '#f0c419',
-        anchor: item.approach || item.position,
-      }
-    })
+    .map(enrichPoint)
 }
 
 /**
- * Pure proximity helper matching Member 1's `getNearbyInteraction` contract
- * (checks distance to `approach` when defined, otherwise `position`).
+ * Proximity detector backed by Member 1's getNearbyInteraction when using
+ * INTERACTION_POINTS, or evaluating custom interactables around `approach`/`position`.
+ * Always emits canonical IDs (e.g. 'receptionist' -> 'receptionist-desk').
  */
 export function findNearestInteractable(playerPos, interactables = INTERACTION_POINTS) {
   if (!playerPos) return null
+
+  if (interactables === INTERACTION_POINTS) {
+    const nearby = getNearbyInteraction(playerPos.x, playerPos.z)
+    return enrichPoint(nearby)
+  }
 
   const items = normalizeInteractables(interactables)
   let nearest = null
@@ -160,6 +191,7 @@ export default function Interaction({
   const lastIdRef = useRef(null)
   const pulseRingRef = useRef()
   const items = normalizeInteractables(interactables)
+  const canonicalActiveId = activeTargetId ? resolveInteractionId(activeTargetId) : null
 
   useFrame(({ clock }) => {
     if (!playerPositionRef?.current) return
@@ -172,7 +204,7 @@ export default function Interaction({
       return
     }
 
-    const nearest = findNearestInteractable(playerPositionRef.current, items)
+    const nearest = findNearestInteractable(playerPositionRef.current, interactables)
     const nextId = nearest ? nearest.id : null
 
     if (nextId !== lastIdRef.current) {
@@ -186,12 +218,12 @@ export default function Interaction({
     }
   })
 
-  const activeItem = items.find((item) => item.id === activeTargetId)
+  const activeItem = items.find((item) => item.id === canonicalActiveId)
 
   return (
     <group name="interaction-markers">
       {items.map((item) => {
-        const isActive = item.id === activeTargetId
+        const isActive = item.id === canonicalActiveId
         const [ax, , az] = item.anchor
         return (
           <mesh
@@ -225,13 +257,14 @@ export default function Interaction({
 
 /**
  * Visible 'Press E to interact' prompt overlay.
- * Emits a standardized interaction event { id, room, label, position } via onInteract.
+ * Click emits { id, room, label, position } with canonical ID via onInteract.
  */
 export function InteractionPrompt({ target, onInteract, visible = true }) {
   if (!visible || !target) return null
 
-  const meta = INTERACTION_REGISTRY[target.id] || {}
-  const label = target.label || meta.label || target.id
+  const canonicalId = resolveInteractionId(target.id)
+  const meta = INTERACTION_REGISTRY[canonicalId] || {}
+  const label = target.label || meta.label || canonicalId
   const subtitle = target.subtitle || meta.subtitle || target.description || ''
   const accentColor = target.accentColor || meta.accentColor || '#38bdf8'
 

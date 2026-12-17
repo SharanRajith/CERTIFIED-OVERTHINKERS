@@ -22,12 +22,12 @@
  *
  * INTEGRATION DATA (named exports, WORLD coordinates in metres, y up, floor at y = 0):
  *   INTERACTION_IDS       Checkpoint 2: RECEPTIONIST_DESK, PROJECT_MANAGER_DESK, HR_DESK, TECH_DESK,
- *                         CONFERENCE_ROOM, REJOIN_ZONE · additional: MEMORY_WALL
+ *                         MEETING_ASSISTANT_DESK, CONFERENCE_ROOM, REJOIN_ZONE · additional: MEMORY_WALL
  *                         · deprecated alias: RECEPTIONIST (= 'receptionist-desk')
- *   CHECKPOINT2_INTERACTION_IDS  the six required IDs
+ *   CHECKPOINT2_INTERACTION_IDS  the seven Checkpoint 2 IDs
  *   LEGACY_INTERACTION_ALIASES / resolveInteractionId(id)   'receptionist' → 'receptionist-desk'
  *   INTERACTION_POINTS    { [id]: { id, label, room, position:[x,y,z], approach:[x,y,z], radius,
- *                           description, legacyIds } }  (7 points: the six IDs + memory-wall)
+ *                           description, legacyIds } }  (8 points: the seven IDs + memory-wall)
  *                         position = where the NPC / feature is; approach = where the player stands
  *                         (outside all colliders); radius = trigger distance from approach.
  *   ROOMS                 { reception, workspace, conference, manager, break } → { id, label, bounds, center, size }
@@ -61,6 +61,7 @@ export const INTERACTION_IDS = Object.freeze({
   PROJECT_MANAGER_DESK: 'project-manager-desk',
   HR_DESK: 'hr-desk',
   TECH_DESK: 'tech-desk',
+  MEETING_ASSISTANT_DESK: 'meeting-assistant-desk',
   CONFERENCE_ROOM: 'conference-room',
   REJOIN_ZONE: 'rejoin-zone',
   // additional
@@ -69,12 +70,13 @@ export const INTERACTION_IDS = Object.freeze({
   RECEPTIONIST: 'receptionist-desk',
 })
 
-/** The six interaction IDs required by Checkpoint 2, in display order. */
+/** The Checkpoint 2 interaction IDs, in display order. */
 export const CHECKPOINT2_INTERACTION_IDS = Object.freeze([
   'receptionist-desk',
   'project-manager-desk',
   'hr-desk',
   'tech-desk',
+  'meeting-assistant-desk',
   'conference-room',
   'rejoin-zone',
 ])

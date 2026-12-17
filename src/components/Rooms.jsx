@@ -45,13 +45,15 @@ const WORKSPACE_PODS = {
   nw: [-3, 0, -6], // HR pod
   ne: [2.5, 0, -6], // IT / tech support pod
   w: [-3, 0, -0.5], // Sales
-  e: [2.5, 0, -0.5],
+  e: [2.5, 0, -0.5], // Meeting Assistant pod (Sam)
   accounting: [3.4, 0, 4.8],
 }
 /** HR: west desk on the aisle (front) side of the north-west pod. */
 const HR_SEAT = deskPodSeat({ col: 0, row: 'front' })
 /** Tech support: east desk on the aisle (front) side of the north-east pod. */
 const TECH_SEAT = deskPodSeat({ col: 1, row: 'front' })
+/** Meeting Assistant (Sam): west desk on the aisle (front) side of the east-central pod. */
+const SAM_SEAT = deskPodSeat({ col: 0, row: 'front' })
 
 /** Manager's workstation (manager-cabin-local); the manager sits east of the desk facing -X. */
 const MANAGER_DESK = { position: [0.6, 0, 0.2], yaw: HALF_PI, width: 2.0 }
@@ -98,6 +100,14 @@ export const INTERACTION_ANCHORS = {
     approach: add(WORKSPACE_PODS.ne, TECH_SEAT.aisle), // aisle behind the chair
     radius: 1.6,
     description: 'Tech support workstation: east desk, aisle side of the north-east desk pod (marked "IT SUPPORT").',
+  },
+  'meeting-assistant-desk': {
+    room: 'workspace',
+    label: 'Sam — Meeting Assistant',
+    local: add(WORKSPACE_PODS.e, SAM_SEAT.chair), // Sam's workstation chair, facing -Z
+    approach: add(WORKSPACE_PODS.e, SAM_SEAT.aisle), // aisle behind the chair
+    radius: 1.6,
+    description: 'Meeting assistant workstation (Sam): west desk, aisle side of the east-central desk pod (marked "SAM — MEETING ASSISTANT").',
   },
   'conference-room': {
     label: 'Conference Room',
@@ -306,11 +316,18 @@ export function Workspace(props) {
       <DeskPod position={WORKSPACE_PODS.accounting} seed={4} />
       <Sign text="ACCOUNTING" size={[1.0, 0.22]} position={[3.4, 1.42, 4.84]} fg="#1f3a68" bg="#e8e2d2" />
       <Sign text="SALES" size={[0.8, 0.22]} position={[-3, 1.42, -0.46]} fg="#1f3a68" bg="#e8e2d2" />
-      {/* desk labels for the HR and tech-support workstations (interaction IDs hr-desk / tech-desk) */}
+      {/* desk labels for the HR, tech-support and Sam meeting-assistant workstations */}
       <Sign text="HR · RYAN" size={[0.85, 0.22]} position={[WORKSPACE_PODS.nw[0] + HR_SEAT.desk[0], 1.42, WORKSPACE_PODS.nw[2] + 0.04]} fg="#ffffff" bg="#7a2e5a" />
       <Sign text="IT SUPPORT · ZARA" size={[1.15, 0.22]} position={[WORKSPACE_PODS.ne[0] + TECH_SEAT.desk[0], 1.42, WORKSPACE_PODS.ne[2] + 0.04]} fg="#ffffff" bg="#1f4f9c" />
+      <Sign
+        text={'SAM\nMEETING ASSISTANT'}
+        size={[1.45, 0.34]}
+        position={[WORKSPACE_PODS.e[0] + SAM_SEAT.desk[0], 1.47, WORKSPACE_PODS.e[2] + 0.04]}
+        fg="#ffffff"
+        bg="#0d6f66"
+      />
 
-      {/* AI Colleagues at HR & Tech Support workstations */}
+      {/* AI Colleagues at HR, Tech Support & Meeting Assistant workstations */}
       <AIColleague
         name="Ryan"
         role="HR Desk"
@@ -327,6 +344,15 @@ export function Workspace(props) {
         hairColor="#2b1e2e"
         badgeColor="#38bdf8"
         position={add(WORKSPACE_PODS.ne, TECH_SEAT.chair)}
+        rotation={[0, Math.PI, 0]}
+      />
+      <AIColleague
+        name="Sam"
+        role="Meeting Assistant"
+        shirtColor="#0d6f66"
+        hairColor="#26211f"
+        badgeColor="#19c2b0"
+        position={add(WORKSPACE_PODS.e, SAM_SEAT.chair)}
         rotation={[0, Math.PI, 0]}
       />
 

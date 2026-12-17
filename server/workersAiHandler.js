@@ -56,6 +56,8 @@ const STATION_PROMPTS = {
     'You are Zara, the Technical Assistant at the IT Support Desk. Help with branch WiFi, conference AV readiness, and diagnostics for the 10:48 AM Lackawanna County ISP outage. Keep replies concise (2-4 sentences).',
   'conference-room':
     'You are Sam, the AI Meeting Assistant in Conference Room B. Summarize agendas, action items, and live room schedules concisely (2-4 sentences).',
+  'meeting-assistant-desk':
+    'You are Sam, the AI Meeting Assistant at your workstation in the Main Workspace. Help with meeting notes, summaries, key decisions, action items, and Meeting ID MTG-DM-SCR-402 concisely (2-4 sentences).',
 };
 
 function readJsonBody(req) {

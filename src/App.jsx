@@ -83,6 +83,7 @@ const CANONICAL_PANEL_BY_ID = {
   'project-manager-desk': 'project-manager-desk',
   'hr-desk': 'hr-desk',
   'tech-desk': 'tech-desk',
+  'meeting-assistant-desk': 'meeting-assistant-desk',
   'conference-room': 'conference-room',
   'rejoin-zone': 'rejoin-zone',
   'memory-wall': 'memory-wall',
@@ -570,7 +571,8 @@ export default function App() {
             isOpen={
               activePanel === 'project-manager-desk' ||
               activePanel === 'hr-desk' ||
-              activePanel === 'tech-desk'
+              activePanel === 'tech-desk' ||
+              activePanel === 'meeting-assistant-desk'
             }
             onClose={closePanel}
             interactionEvent={activeInteractionEvent}
@@ -625,8 +627,8 @@ export default function App() {
                         <strong>Scroll Wheel</strong> — Zoom camera in and out.
                       </li>
                       <li>
-                        <kbd>E</kbd> — Interact when near any of the 7 branch stations
-                        (Reception, PM, HR, Tech, Conference, RE:JOIN, Memory Wall).
+                        <kbd>E</kbd> — Interact when near any of the 8 branch stations
+                        (Reception, PM, HR, Tech, Sam, Conference, RE:JOIN, Memory Wall).
                       </li>
                       <li>
                         <kbd>Esc</kbd> — Close any open panel or overlay.
@@ -693,7 +695,15 @@ export default function App() {
                         onClick={() => handleNavigateZone('tech-desk')}
                       >
                         <strong>Tech Support Desk</strong>
-                        <span>Branch WiFi, ISP diagnostics &amp; conference AV</span>
+                        <span>Branch WiFi, ISP diagnostics &amp; Zara&apos;s IT support</span>
+                      </button>
+                      <button
+                        type="button"
+                        className="help-station-btn"
+                        onClick={() => handleNavigateZone('meeting-assistant-desk')}
+                      >
+                        <strong>Meeting Assistant Desk</strong>
+                        <span>Meeting summaries, agenda &amp; Sam&apos;s action items</span>
                       </button>
                     </div>
                   </div>

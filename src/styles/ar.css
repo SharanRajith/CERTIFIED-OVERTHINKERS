@@ -126,7 +126,9 @@
 .ar-info__head { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
 .ar-info h2 { margin: 0; font-size: 18px; color: #ffd34d; }
 .ar-info p { margin: 6px 0 8px; font-size: 14px; color: #dbe5fb; }
+.ar-info__footer { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
 .ar-info__id { font: 500 12px 'JetBrains Mono', ui-monospace, monospace; color: #7ff0e2; }
+.ar-btn--sm { min-height: 40px; padding: 0 14px; font-size: 13px; border-radius: 10px; }
 
 /* ---------- player movement (joystick) ---------- */
 .ar-move { margin-top: auto; display: flex; flex-direction: column; align-items: flex-start; gap: 8px; width: 100%; max-width: 440px; align-self: center; }
@@ -134,11 +136,37 @@
 .ar-move__row { display: flex; align-items: flex-end; justify-content: space-between; gap: 12px; width: 100%; }
 .ar-move__respawn { min-height: 44px; font-size: 13px; }
 .ar-near {
-  padding: 6px 12px; border-radius: 999px; background: rgba(10, 18, 38, 0.8);
-  border: 1px solid rgba(25, 194, 176, 0.7); font-size: 13px; color: #fff; text-align: left;
+  display: inline-flex; align-items: center; gap: 10px;
+  padding: 8px 14px; border-radius: 999px; background: rgba(10, 18, 38, 0.88);
+  border: 1px solid rgba(25, 194, 176, 0.85); font-size: 13px; color: #fff; text-align: left;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.35);
 }
 .ar-near--btn { cursor: pointer; max-width: 100%; }
 .ar-near strong { color: #7ff0e2; }
+.ar-near__cta {
+  padding: 3px 9px; border-radius: 999px; font-size: 11px; font-weight: 700;
+  background: #19c2b0; color: #081226; letter-spacing: 0.04em;
+}
+
+/* ---------- AI & Zone panel host inside WebXR DOM Overlay ---------- */
+.ar-panel-host {
+  position: fixed; inset: 0; z-index: 1200; pointer-events: auto;
+}
+.ar-panel-host .mw-overlay,
+.ar-panel-host .rec-overlay,
+.ar-panel-host .rz-overlay,
+.ar-panel-host .cm-overlay,
+.ar-panel-host .ds-overlay {
+  padding: max(10px, env(safe-area-inset-top)) 10px max(10px, env(safe-area-inset-bottom));
+}
+.ar-panel-host .mw-panel,
+.ar-panel-host .rec-panel,
+.ar-panel-host .rz-panel,
+.ar-panel-host .cm-panel,
+.ar-panel-host .ds-panel {
+  max-height: 92dvh;
+  width: 100%;
+}
 .ar-joystick { display: flex; flex-direction: column; align-items: center; gap: 4px; touch-action: none; user-select: none; -webkit-user-select: none; }
 .ar-joystick__base {
   position: relative; width: 132px; height: 132px; border-radius: 50%; touch-action: none;

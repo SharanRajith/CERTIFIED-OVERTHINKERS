@@ -21,6 +21,7 @@ import {
 import { EMPLOYEE_PROFILE, MEETING } from '../data/meetingData';
 import { MISSED_SUMMARY, MISSED_TOPICS } from '../data/rejoinData';
 import { TODAY } from '../services/receptionistService';
+import { queryWorkersAI } from '../services/workersAiClient';
 import './ConferenceMeetingPanel.css';
 
 const MEETING_ID = 'MTG-DM-SCR-402';
@@ -154,12 +155,13 @@ export default function ConferenceMeetingPanel({
     }
     setSamError('');
     setSamFailedQuery('');
+    const historySnapshot = samMessages;
     if (!skipUserAppend) {
       setSamMessages((prev) => [...prev, { role: 'user', text: trimmed }]);
     }
     setSamLoading(true);
 
-    samTimerRef.current = setTimeout(() => {
+    (async () => {
       try {
         const lower = trimmed.toLowerCase();
         if (lower === '/error' || lower.includes('simulate error')) {
@@ -179,6 +181,17 @@ export default function ConferenceMeetingPanel({
           reply += 'You can also open the RE:JOIN Overlay or full RE:JOIN Zone for transcript details.';
         }
 
+        try {
+          const aiResult = await queryWorkersAI({
+            stationId: 'conference-room',
+            query: trimmed,
+            history: historySnapshot,
+          });
+          reply = aiResult.answer;
+        } catch {
+          // Fall back cleanly to local Sam response when live AI backend is offline
+        }
+
         setSamMessages((prev) => [...prev, { role: 'assistant', text: reply }]);
       } catch (err) {
         setSamFailedQuery(trimmed);
@@ -186,7 +199,7 @@ export default function ConferenceMeetingPanel({
       } finally {
         setSamLoading(false);
       }
-    }, 450);
+    })();
   };
 
   const handleSamSubmit = (e) => {

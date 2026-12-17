@@ -20,7 +20,7 @@ import { useFrame, useThree } from '@react-three/fiber'
 import * as THREE from 'three'
 import { useXR, useXRHitTest, useRequestXRAnchor, useXRStore } from '@react-three/xr'
 import Office, { ROOMS, INTERACTION_IDS, INTERACTION_POINTS, WALL_HEIGHT } from '../scenes/Office'
-import ARPlayer, { AR_INTERACTION_POINTS } from './ARPlayer'
+import ARPlayer from './ARPlayer'
 
 // 'receptionist-desk' from Checkpoint 2 onward, 'receptionist' in older Office builds
 const RECEPTION_ID = INTERACTION_IDS.RECEPTIONIST_DESK ?? INTERACTION_IDS.RECEPTIONIST
@@ -55,12 +55,12 @@ const roomHotspot = (key, id, label, description, interactionId) => {
   }
 }
 
-const mw = AR_INTERACTION_POINTS['memory-wall'].position
-const rz = AR_INTERACTION_POINTS['rejoin-zone'].position
-const pm = AR_INTERACTION_POINTS['project-manager-desk'].position
-const hr = AR_INTERACTION_POINTS['hr-desk'].position
-const tech = AR_INTERACTION_POINTS['tech-desk'].position
-const sam = AR_INTERACTION_POINTS['meeting-assistant-desk'].position
+const mw = INTERACTION_POINTS['memory-wall'].position
+const rz = INTERACTION_POINTS['rejoin-zone'].position
+const pm = INTERACTION_POINTS['project-manager-desk'].position
+const hr = INTERACTION_POINTS['hr-desk'].position
+const tech = INTERACTION_POINTS['tech-desk'].position
+const sam = INTERACTION_POINTS['meeting-assistant-desk'].position
 
 export const AR_HOTSPOTS = [
   {
@@ -269,7 +269,7 @@ function HitTester({ hitRef }) {
  *   onNearChange     nearest interaction point ({ id, label } | null) as the player walks
  */
 export default function ARPlacement({
-  phase, scale, rotation, selectedId, onHitChange, onPlaced, onSelect, apiRef,
+  phase, scale, rotation, selectedId, panelOpen = false, onHitChange, onPlaced, onSelect, apiRef,
   joystickRef, playerApiRef, onNearChange, onRoomChange,
 }) {
   const session = useXR((s) => s.session)
@@ -456,7 +456,7 @@ export default function ARPlacement({
             cutaway={!session || scale < 0.5}
           />
           <ARPlayer
-            enabled={Boolean(session) && phase === 'placed'}
+            enabled={Boolean(session) && phase === 'placed' && !panelOpen}
             inputRef={joystickRef}
             anchorPoseRef={anchorPoseRef}
             originOffset={AR_ORIGIN_OFFSET}

@@ -1,11 +1,8 @@
 /**
- * ARExperience.jsx — "Enter AR Experience": place the miniature Dunder Mifflin office on a
- * real surface with WebXR immersive-ar (Google ARCore via Chrome on Android).
+ * ARExperience.jsx — "Enter AR Experience": First-Person 1:1 Virtual Office in WebXR
+ * (Google ARCore via Chrome on Android) connected to all 5 AI assistants and 3 office zones.
  *
- * Built on @react-three/xr v6 (compatible with React 18 + @react-three/fiber 8):
- *   createXRStore → store.enterAR() → <XR store> → hit test, anchors, DOM overlay.
- *
- * The desktop 3D office (App.jsx) is untouched; this page has its own <Canvas>.
+ * The desktop 3D office (App.jsx) is untouched; this route mounts its own <Canvas>.
  */
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { Canvas } from '@react-three/fiber'
@@ -18,14 +15,17 @@ import ARPlacement, {
   AR_HOTSPOTS,
 } from './ARPlacement'
 import ARControls from './ARControls'
+import Receptionist from './Receptionist'
+import DeskStationPanel from './DeskStationPanel'
+import ConferenceMeetingPanel from './ConferenceMeetingPanel'
+import RejoinZone from './RejoinZone'
+import MemoryWall from './MemoryWall'
+import { createInteractionEvent, resolveInteractionId } from './Interaction'
+import { getInteractionPoint } from '../scenes/Office'
 import '../styles/ar.css'
 
-// Opt-in desktop test mode: /?xr-emulate#ar on localhost loads the IWER WebXR emulator.
-// It is clearly labelled as emulation in the UI and is never enabled otherwise.
 export const XR_EMULATED = typeof window !== 'undefined' && new URLSearchParams(window.location.search).has('xr-emulate')
 
-// One store for the page. Emulation is disabled (unless opted in) so desktop browsers never pretend to support
-// AR, and only the features this experience needs are requested.
 const xrStore = createXRStore({
   emulate: XR_EMULATED ? 'metaQuest3' : false,
   offerSession: false,
@@ -48,7 +48,26 @@ const xrStore = createXRStore({
 const ROTATE_STEP = Math.PI / 12 // 15°
 const SCALE_STEP = 1.25
 
-/** Honest capability check: secure context → WebXR → immersive-ar support. */
+const AR_PANEL_BY_ID = {
+  'receptionist-desk': 'receptionist-desk',
+  'project-manager-desk': 'project-manager-desk',
+  'hr-desk': 'hr-desk',
+  'tech-desk': 'tech-desk',
+  'meeting-assistant-desk': 'meeting-assistant-desk',
+  'conference-room': 'conference-room',
+  'rejoin-zone': 'rejoin-zone',
+  'memory-wall': 'memory-wall',
+}
+
+const AR_RECEPTION_TARGETS = {
+  reception: { zoneId: 'receptionist-desk', coords: [-9.9, 0, 5.3] },
+  'conference-a': { zoneId: 'conference-room', coords: [-7.1, 0, -2.5] },
+  'conference-b': { zoneId: 'conference-room', coords: [-7.1, 0, -2.5] },
+  bullpen: { zoneId: 'rejoin-zone', coords: [0, 0, 6.5] },
+  'michaels-office': { zoneId: 'project-manager-desk', coords: [10.1, 0, -4.8] },
+  'break-room': { zoneId: 'office', coords: [8.2, 0, 5.0] },
+}
+
 function useARSupport() {
   const [support, setSupport] = useState({ status: 'checking', reason: '' })
   useEffect(() => {
@@ -59,7 +78,6 @@ function useARSupport() {
     } else if (!XR_EMULATED && (!('xr' in navigator) || !navigator.xr)) {
       done('unsupported', 'This browser has no WebXR. Use Chrome on an ARCore-supported Android phone with “Google Play Services for AR” installed.')
     } else {
-      // in emulator test mode give IWER a moment to install its navigator.xr polyfill
       const delay = XR_EMULATED ? new Promise((r) => setTimeout(r, 2500)) : Promise.resolve()
       delay
         .then(() => navigator.xr?.isSessionSupported('immersive-ar') ?? false)
@@ -99,21 +117,59 @@ export default function ARExperience({ onExploreOffice }) {
   const [scale, setScale] = useState(AR_DEFAULT_SCALE)
   const [rotation, setRotation] = useState(0)
   const [selectedId, setSelectedId] = useState(null)
+  const [activePanel, setActivePanel] = useState(null)
+  const [activeInteractionEvent, setActiveInteractionEvent] = useState(null)
   const apiRef = useRef(null)
   const playerApiRef = useRef(null)
   const joystickRef = useRef({ x: 0, y: 0 })
   const [nearInteraction, setNearInteraction] = useState(null)
   const [currentRoom, setCurrentRoom] = useState(null)
 
-  // Expose read-only AR diagnostics for debugging via ADB / ?xr-emulate
+  const closePanel = useCallback(() => {
+    setActivePanel(null)
+    setActiveInteractionEvent(null)
+  }, [])
+
+  const handleOpenPanel = useCallback((targetOrId) => {
+    const rawId = typeof targetOrId === 'string' ? targetOrId : targetOrId?.id
+    const canonicalId = resolveInteractionId(rawId)
+    const panelId = AR_PANEL_BY_ID[canonicalId]
+    if (!panelId) return
+
+    const payload =
+      typeof targetOrId === 'object' && targetOrId !== null
+        ? createInteractionEvent({ ...targetOrId, id: canonicalId })
+        : createInteractionEvent(canonicalId)
+
+    setSelectedId(null)
+    setActiveInteractionEvent(payload)
+    setActivePanel(panelId)
+  }, [])
+
+  const handleARReceptionNavigate = useCallback(
+    (roomId) => {
+      closePanel()
+      const target = AR_RECEPTION_TARGETS[roomId]
+      if (!target) return
+      const pt = getInteractionPoint(target.zoneId)
+      const coords = pt?.approach || target.coords
+      if (Array.isArray(coords) && coords.length >= 3) {
+        playerApiRef.current?.teleportTo?.(coords[0], coords[2])
+      }
+    },
+    [closePanel],
+  )
+
   useEffect(() => {
     window.__arPlayerPosition = () => playerApiRef.current?.getPosition() ?? null
+    window.__arOpenStation = (id) => handleOpenPanel(id)
     window.__arDebug = () => ({
       phase,
       scale,
       rotation,
       hasSurface,
       anchored,
+      activePanel,
       currentRoom,
       nearInteraction,
       joystick: { ...joystickRef.current },
@@ -121,9 +177,10 @@ export default function ARExperience({ onExploreOffice }) {
     })
     return () => {
       delete window.__arPlayerPosition
+      delete window.__arOpenStation
       delete window.__arDebug
     }
-  }, [phase, scale, rotation, hasSurface, anchored, currentRoom, nearInteraction])
+  }, [phase, scale, rotation, hasSurface, anchored, activePanel, currentRoom, nearInteraction, handleOpenPanel])
 
   const resetState = useCallback(() => {
     setPhase('scanning')
@@ -132,9 +189,10 @@ export default function ARExperience({ onExploreOffice }) {
     setSelectedId(null)
     setNearInteraction(null)
     setCurrentRoom(null)
+    setActivePanel(null)
+    setActiveInteractionEvent(null)
   }, [])
 
-  // mirror the XR session into React state (session end → back to the intro screen)
   useEffect(
     () =>
       xrStore.subscribe((state, prev) => {
@@ -146,7 +204,6 @@ export default function ARExperience({ onExploreOffice }) {
     [resetState],
   )
 
-  // leaving the page ends any running session
   useEffect(() => () => xrStore.getState().session?.end().catch(() => {}), [])
 
   const enterAR = async () => {
@@ -189,7 +246,7 @@ export default function ARExperience({ onExploreOffice }) {
         className="ar-canvas"
         dpr={[1, 2]}
         gl={{ antialias: true, alpha: true }}
-        camera={{ position: [0, 1.9, 2.9], fov: 45, near: 0.01, far: 100 }}
+        camera={{ position: [0, 1.9, 2.9], fov: 45, near: 0.05, far: 100 }}
       >
         <XR store={xrStore}>
           <ARPlacement
@@ -197,6 +254,7 @@ export default function ARExperience({ onExploreOffice }) {
             scale={scale}
             rotation={rotation}
             selectedId={selectedId}
+            panelOpen={Boolean(activePanel)}
             apiRef={apiRef}
             joystickRef={joystickRef}
             playerApiRef={playerApiRef}
@@ -217,25 +275,56 @@ export default function ARExperience({ onExploreOffice }) {
                 anchored={anchored}
                 scale={scale}
                 selected={selected}
+                panelOpen={Boolean(activePanel)}
                 onPlace={handlePlace}
                 onReset={handleReset}
                 onScale={handleScale}
                 onTogglePresetScale={handleTogglePresetScale}
                 onRotate={handleRotate}
                 onCloseInfo={() => setSelectedId(null)}
+                onOpenStation={handleOpenPanel}
                 onExit={exitAR}
                 joystickRef={joystickRef}
                 nearInteraction={nearInteraction}
                 currentRoom={currentRoom}
                 onInspectNear={() => {
-                  if (!nearInteraction) return
-                  const match = AR_HOTSPOTS.find(
-                    (h) => h.interactionId === nearInteraction.id || h.id === nearInteraction.id || h.id === nearInteraction.room,
-                  )
-                  setSelectedId(match ? match.id : nearInteraction.id)
+                  if (nearInteraction) handleOpenPanel(nearInteraction)
                 }}
                 onRespawn={() => playerApiRef.current?.respawn()}
               />
+
+              {activePanel && (
+                <div className="ar-panel-host" data-ar-ui>
+                  <MemoryWall isOpen={activePanel === 'memory-wall'} onClose={closePanel} />
+                  <Receptionist
+                    isOpen={activePanel === 'receptionist-desk'}
+                    onClose={closePanel}
+                    onNavigate={handleARReceptionNavigate}
+                  />
+                  <RejoinZone
+                    isOpen={activePanel === 'rejoin-zone'}
+                    onClose={closePanel}
+                    onReturn={closePanel}
+                  />
+                  <ConferenceMeetingPanel
+                    isOpen={activePanel === 'conference-room'}
+                    onClose={closePanel}
+                    onSwitchPanel={handleOpenPanel}
+                    interactionEvent={activeInteractionEvent}
+                  />
+                  <DeskStationPanel
+                    stationId={activePanel}
+                    isOpen={
+                      activePanel === 'project-manager-desk' ||
+                      activePanel === 'hr-desk' ||
+                      activePanel === 'tech-desk' ||
+                      activePanel === 'meeting-assistant-desk'
+                    }
+                    onClose={closePanel}
+                    interactionEvent={activeInteractionEvent}
+                  />
+                </div>
+              )}
             </XRDomOverlay>
           )}
         </XR>
@@ -286,7 +375,7 @@ export default function ARExperience({ onExploreOffice }) {
               <li>Tap ENTER AR EXPERIENCE and allow camera access.</li>
               <li>Move your phone slowly until the placement ring appears on the floor.</li>
               <li>Tap PLACE OFFICE (1:1) to enter the life-size office in first-person.</li>
-              <li>Walk physically or drag the joystick to explore rooms and approach stations.</li>
+              <li>Turn your phone to look, use the joystick to walk, and open any AI colleague.</li>
             </ol>
           </section>
         </div>

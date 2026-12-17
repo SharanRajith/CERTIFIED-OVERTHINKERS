@@ -401,8 +401,13 @@ export function ConferenceRoom(props) {
       ))}
       <OfficeChair position={[3.1, 0, 0]} rotation={[0, -HALF_PI, 0]} material={MAT.leather} />
 
-      {/* presentation: projector screen on the west wall, projector on the table */}
-      <ProjectorScreen position={[-4.42, 0, 0]} rotation={[0, HALF_PI, 0]} width={2.4} />
+      {/* presentation: large meeting-entry projector screen on the west wall, projector on the table */}
+      <ProjectorScreen
+        position={[-4.42, 0, 0]}
+        rotation={[0, HALF_PI, 0]}
+        width={3.2}
+        title={'RE:JOIN CONFERENCE ROOM\nWeekly Sales Strategy · MTG-DM-SCR-402\nPress E / Tap to Enter Meeting'}
+      />
       <Projector position={[1.4, 0.77, 0]} rotation={[0, -HALF_PI, 0]} />
       {[-0.6, 0.4, 1.0].map((x, i) => (
         <Box key={x} position={[x, 0.775, i % 2 ? 0.45 : -0.45]} size={[0.22, 0.01, 0.3]} material={MAT.paper} shadow={false} />

@@ -3,8 +3,8 @@
  * immersive-ar session (rendered through <XRDomOverlay/>).
  *
  * Every interactive element carries `data-ar-ui`; the root cancels the WebXR
- * 'beforexrselect' event for them so tapping a button never also places the office or
- * selects a room behind it.
+ * 'beforexrselect' event for them so tapping a button, joystick, or AI panel never
+ * also triggers a WebXR scene select behind it.
  */
 import { useEffect, useRef } from 'react'
 import ARJoystick from './ARJoystick'
@@ -15,12 +15,14 @@ export default function ARControls({
   anchored,
   scale,
   selected,
+  panelOpen = false,
   onPlace,
   onReset,
   onScale,
   onTogglePresetScale,
   onRotate,
   onCloseInfo,
+  onOpenStation,
   onExit,
   joystickRef,
   nearInteraction,
@@ -43,7 +45,7 @@ export default function ARControls({
   const placed = phase === 'placed'
 
   return (
-    <div ref={rootRef} className="ar-hud">
+    <div ref={rootRef} className={`ar-hud ${panelOpen ? 'ar-hud--panel-open' : ''}`}>
       <header className="ar-hud__top">
         <div className="ar-hud__brand" data-ar-ui>
           <strong>RE:JOIN AR</strong>
@@ -71,7 +73,7 @@ export default function ARControls({
         </div>
       )}
 
-      {placed && !selected && (
+      {placed && !selected && !panelOpen && (
         <div className="ar-hud__hint ar-hud__hint--success" data-ar-ui aria-live="polite">
           <strong>
             ✓ {scale >= 0.5 ? '1:1 First-Person Office active' : `Miniature Office (1:${Math.round(1 / scale)})`}
@@ -82,7 +84,7 @@ export default function ARControls({
         </div>
       )}
 
-      {placed && selected && (
+      {placed && selected && !panelOpen && (
         <section className="ar-info" data-ar-ui aria-live="polite">
           <div className="ar-info__head">
             <h2>{selected.label}</h2>
@@ -91,13 +93,25 @@ export default function ARControls({
             </button>
           </div>
           <p>{selected.description}</p>
-          {selected.interactionId && (
-            <code className="ar-info__id">interaction id: {selected.interactionId}</code>
-          )}
+          <div className="ar-info__footer">
+            {selected.interactionId && (
+              <>
+                <code className="ar-info__id">id: {selected.interactionId}</code>
+                <button
+                  type="button"
+                  className="ar-btn ar-btn--primary ar-btn--sm"
+                  data-ar-ui
+                  onClick={() => onOpenStation?.(selected.interactionId)}
+                >
+                  Open Assistant / Zone
+                </button>
+              </>
+            )}
+          </div>
         </section>
       )}
 
-      {placed && joystickRef && (
+      {placed && joystickRef && !panelOpen && (
         <div className="ar-move">
           {nearInteraction && (
             <button
@@ -109,8 +123,8 @@ export default function ARControls({
             >
               <span>
                 Near: <strong>{nearInteraction.label}</strong>
-                {nearInteraction.subtitle ? ` — ${nearInteraction.subtitle}` : ''}
               </span>
+              <span className="ar-near__cta">Open</span>
             </button>
           )}
           <div className="ar-move__row">
@@ -122,57 +136,59 @@ export default function ARControls({
         </div>
       )}
 
-      <footer className="ar-hud__bottom">
-        <div className="ar-hud__row">
-          <button type="button" className="ar-btn ar-btn--round" data-ar-ui aria-label="Rotate left" onClick={() => onRotate(-1)}>
-            ⟲
-          </button>
-          {placed ? (
-            <>
-              <button type="button" className="ar-btn ar-btn--round" data-ar-ui aria-label="Smaller" onClick={() => onScale(-1)}>
-                −
-              </button>
+      {!panelOpen && (
+        <footer className="ar-hud__bottom">
+          <div className="ar-hud__row">
+            <button type="button" className="ar-btn ar-btn--round" data-ar-ui aria-label="Rotate left" onClick={() => onRotate(-1)}>
+              ⟲
+            </button>
+            {placed ? (
+              <>
+                <button type="button" className="ar-btn ar-btn--round" data-ar-ui aria-label="Smaller" onClick={() => onScale(-1)}>
+                  −
+                </button>
+                <button
+                  type="button"
+                  className="ar-btn ar-hud__scale"
+                  data-ar-ui
+                  onClick={onTogglePresetScale}
+                  title="Switch between 1:1 Life-Size and Miniature"
+                >
+                  {scale >= 0.95 && scale <= 1.05 ? '1:1 Life-Size' : scale > 1 ? `${scale.toFixed(1)}×` : `1:${Math.round(1 / scale)} Mini`}
+                </button>
+                <button type="button" className="ar-btn ar-btn--round" data-ar-ui aria-label="Bigger" onClick={() => onScale(1)}>
+                  +
+                </button>
+              </>
+            ) : (
               <button
                 type="button"
-                className="ar-btn ar-hud__scale"
+                className="ar-btn ar-btn--primary"
                 data-ar-ui
-                onClick={onTogglePresetScale}
-                title="Switch between 1:1 Life-Size and Miniature"
+                disabled={!hasSurface}
+                onClick={onPlace}
               >
-                {scale >= 0.95 && scale <= 1.05 ? '1:1 Life-Size' : scale > 1 ? `${scale.toFixed(1)}×` : `1:${Math.round(1 / scale)} Mini`}
+                PLACE OFFICE ({scale >= 0.5 ? '1:1' : 'MINI'})
               </button>
-              <button type="button" className="ar-btn ar-btn--round" data-ar-ui aria-label="Bigger" onClick={() => onScale(1)}>
-                +
+            )}
+            <button type="button" className="ar-btn ar-btn--round" data-ar-ui aria-label="Rotate right" onClick={() => onRotate(1)}>
+              ⟳
+            </button>
+          </div>
+          <div className="ar-hud__actions">
+            {!placed && (
+              <button type="button" className="ar-btn ar-btn--ghost" data-ar-ui onClick={onTogglePresetScale}>
+                {scale >= 0.5 ? 'Switch to Miniature (1:13)' : 'Switch to 1:1 Life-Size'}
               </button>
-            </>
-          ) : (
-            <button
-              type="button"
-              className="ar-btn ar-btn--primary"
-              data-ar-ui
-              disabled={!hasSurface}
-              onClick={onPlace}
-            >
-              PLACE OFFICE ({scale >= 0.5 ? '1:1' : 'MINI'})
-            </button>
-          )}
-          <button type="button" className="ar-btn ar-btn--round" data-ar-ui aria-label="Rotate right" onClick={() => onRotate(1)}>
-            ⟳
-          </button>
-        </div>
-        <div className="ar-hud__actions">
-          {!placed && (
-            <button type="button" className="ar-btn ar-btn--ghost" data-ar-ui onClick={onTogglePresetScale}>
-              {scale >= 0.5 ? 'Switch to Miniature (1:13)' : 'Switch to 1:1 Life-Size'}
-            </button>
-          )}
-          {placed && (
-            <button type="button" className="ar-btn ar-btn--ghost ar-btn--wide" data-ar-ui onClick={onReset}>
-              Reset placement
-            </button>
-          )}
-        </div>
-      </footer>
+            )}
+            {placed && (
+              <button type="button" className="ar-btn ar-btn--ghost ar-btn--wide" data-ar-ui onClick={onReset}>
+                Reset placement
+              </button>
+            )}
+          </div>
+        </footer>
+      )}
     </div>
   )
 }

@@ -1,22 +1,18 @@
 /**
  * ARPlayer.jsx — First-Person Perspective (FPP) AR locomotion, eye-height, collision & prompts.
  *
+ * Uses Member 1's canonical `INTERACTION_POINTS`, `COLLIDERS`, `OFFICE_BOUNDS`, `getRoomAt`
+ * from `../scenes/Office`, Member 2's `resolveCircleAABBCollision` from `./Player`, and
+ * `findNearestInteractable` + `INTERACTION_REGISTRY` from `./Interaction`.
+ *
  * In AR mode the device's WebXR camera IS the user's eyes: no third-person avatar mesh or
  * floating beacon is rendered.
- *   - Phone orientation (WebXR pose) controls first-person viewing direction.
- *   - Bottom-left virtual joystick moves the player forward/backward/left/right relative to
- *     the camera's facing direction across the 30 × 20 m office (no real-room walking needed).
- *   - At 1:1 scale, virtual floor height adjusts relative to camera Y so eye level stays at
- *     realistic human height (1.55 m) whether standing or seated.
- *   - Member 2's `resolveCircleAABBCollision` enforces wall and furniture collision.
- *   - Proximity detection covers all 8 Checkpoint 2 stations (Alex, Maya, Ryan, Zara, Sam,
- *     Conference Room, RE:JOIN Zone, Memory Wall).
  */
 import { useEffect, useRef } from 'react'
 import { useFrame, useThree } from '@react-three/fiber'
 import * as THREE from 'three'
 import { resolveCircleAABBCollision } from './Player'
-import { findNearestInteractable } from './Interaction'
+import { findNearestInteractable, INTERACTION_REGISTRY } from './Interaction'
 import { COLLIDERS, OFFICE_BOUNDS, INTERACTION_POINTS, getRoomAt } from '../scenes/Office'
 
 export const AR_WALK_SPEED = 3.2 // office metres / second
@@ -26,97 +22,16 @@ const PLAYER_RADIUS = 0.3
 const DEAD_ZONE = 0.16
 const SPRINT_AT = 0.85
 
-/** All 8 Checkpoint 2 stations for AR proximity prompts (uses Office exports when present). */
-export const AR_INTERACTION_POINTS = (() => {
-  const base = { ...INTERACTION_POINTS }
-  // Normalize legacy 'receptionist' key if running on Checkpoint 1 Office.jsx
-  const legacyRec = base.receptionist
-  if (!base['receptionist-desk'] && legacyRec) {
-    delete base.receptionist
-    base['receptionist-desk'] = { ...legacyRec, id: 'receptionist-desk' }
-  }
-  const defs = {
-    'receptionist-desk': {
-      id: 'receptionist-desk',
-      label: 'Alex — Receptionist',
-      subtitle: 'Front desk greeting, visitor check-in & branch routing',
-      room: 'reception',
-      position: [-9.9, 0, 2.9],
-      approach: [-9.9, 0, 5.3],
-      radius: 2.2,
-    },
-    'project-manager-desk': {
-      id: 'project-manager-desk',
-      label: 'Maya — Project Manager',
-      subtitle: 'Project status, sprint alignment & manager cabin',
-      room: 'manager-cabin',
-      position: [12.3, 0, -4.8],
-      approach: [10.1, 0, -4.8],
-      radius: 2.0,
-    },
-    'hr-desk': {
-      id: 'hr-desk',
-      label: 'Ryan — HR Assistant',
-      subtitle: 'People ops, onboarding & team policies',
-      room: 'workspace',
-      position: [-3.35, 0, -4.8],
-      approach: [-3.35, 0, -4.0],
-      radius: 1.6,
-    },
-    'tech-desk': {
-      id: 'tech-desk',
-      label: 'Zara — Technical Assistant',
-      subtitle: 'Engineering support, tooling & system diagnostics',
-      room: 'workspace',
-      position: [3.85, 0, -4.8],
-      approach: [3.85, 0, -4.0],
-      radius: 1.6,
-    },
-    'meeting-assistant-desk': {
-      id: 'meeting-assistant-desk',
-      label: 'Sam — Meeting Assistant',
-      subtitle: 'Meeting notes, agenda prep & follow-up tracking',
-      room: 'workspace',
-      position: [2.15, 0, 0.7],
-      approach: [2.15, 0, 1.5],
-      radius: 1.6,
-    },
-    'conference-room': {
-      id: 'conference-room',
-      label: 'Conference Room',
-      subtitle: 'Live team meetings & collaborative discussion',
-      room: 'conference-room',
-      position: [-10.1, 0, -5],
-      approach: [-7.1, 0, -2.5],
-      radius: 3.6,
-    },
-    'rejoin-zone': {
-      id: 'rejoin-zone',
-      label: 'RE:JOIN Zone',
-      subtitle: 'Missed-meeting summaries, decisions & action items',
-      room: 'workspace',
-      position: [0, 0, 6.5],
-      approach: [0, 0, 6.5],
-      radius: 1.3,
-    },
-    'memory-wall': {
-      id: 'memory-wall',
-      label: 'Memory Wall',
-      subtitle: 'Meeting titles, timelines & team outcomes',
-      room: 'workspace',
-      position: [0.5, 1.55, -9.86],
-      approach: [0.5, 0, -8.7],
-      radius: 2.6,
-    },
-  }
-  for (const [id, def] of Object.entries(defs)) {
-    const existing = base[id]
-    base[id] = existing
-      ? { ...existing, label: def.label, subtitle: def.subtitle }
-      : { ...def, description: def.subtitle }
-  }
-  return base
-})()
+const AR_STATION_LABELS = {
+  'receptionist-desk': 'Alex — Receptionist',
+  'project-manager-desk': 'Maya — Project Manager',
+  'hr-desk': 'Ryan — HR Assistant',
+  'tech-desk': 'Zara — Technical Assistant',
+  'meeting-assistant-desk': 'Sam — Meeting Assistant',
+  'conference-room': 'Conference Room',
+  'rejoin-zone': 'RE:JOIN Zone',
+  'memory-wall': 'Memory Wall',
+}
 
 const tmpFwd = new THREE.Vector3()
 const tmpUp = new THREE.Vector3()
@@ -169,13 +84,16 @@ export default function ARPlayer({
     eyeHeight: HUMAN_EYE_HEIGHT,
     collided: false,
   })
-  const resetRequestedRef = useRef(false)
+  const pendingTargetRef = useRef(null)
 
   useEffect(() => {
     if (!apiRef) return
     apiRef.current = {
       respawn: () => {
-        resetRequestedRef.current = true
+        pendingTargetRef.current = [originOffset[0], originOffset[2]]
+      },
+      teleportTo: (x, z) => {
+        pendingTargetRef.current = [x, z]
       },
       getPosition: () => ({ ...playerPosRef.current }),
       getDebugState: () => ({
@@ -197,7 +115,7 @@ export default function ARPlayer({
   useFrame((_, delta) => {
     const anchor = anchorPoseRef?.current
     const vOff = virtualOffsetRef?.current
-    if (!enabled || !anchor || !vOff) return
+    if (!anchor || !vOff) return
 
     const dt = Math.min(delta, 0.05)
     const scale = Math.max(0.01, anchor.scale || 1)
@@ -219,28 +137,32 @@ export default function ARPlayer({
     const rawLocalZ = originOffset[2] + tmpDelta.z
     rawLocalRef.current = { x: rawLocalX, z: rawLocalZ }
 
-    if (resetRequestedRef.current) {
-      vOff.x = isLifeSize ? originOffset[0] - rawLocalX : 0
-      vOff.z = isLifeSize ? originOffset[2] - rawLocalZ : 0
-      resetRequestedRef.current = false
+    if (pendingTargetRef.current) {
+      const [tx, tz] = pendingTargetRef.current
+      const safe = resolveCircleAABBCollision(tx, tz, PLAYER_RADIUS, COLLIDERS, OFFICE_BOUNDS)
+      vOff.x = isLifeSize ? safe.x - rawLocalX : safe.x - originOffset[0]
+      vOff.z = isLifeSize ? safe.z - rawLocalZ : safe.z - originOffset[2]
+      pendingTargetRef.current = null
     }
 
-    // 2. Compute camera-relative joystick displacement in office-local metres
+    // 2. Compute camera-relative joystick displacement in office-local metres when active
     const yaw = viewYawInOffice(camera, anchor.quaternion)
     debugRef.current.cameraYaw = Number(yaw.toFixed(3))
 
     let stepX = 0
     let stepZ = 0
-    const { x: jx = 0, y: jy = 0 } = inputRef?.current || {}
-    const mag = Math.min(1, Math.hypot(jx, jy))
-    if (mag >= DEAD_ZONE) {
-      const moveYaw = yaw - Math.atan2(jx, jy)
-      const dirX = -Math.sin(moveYaw)
-      const dirZ = -Math.cos(moveYaw)
-      const speed = AR_WALK_SPEED * (mag >= SPRINT_AT ? AR_SPRINT_MULTIPLIER : 1)
-      const dist = speed * dt * mag
-      stepX = dirX * dist
-      stepZ = dirZ * dist
+    if (enabled) {
+      const { x: jx = 0, y: jy = 0 } = inputRef?.current || {}
+      const mag = Math.min(1, Math.hypot(jx, jy))
+      if (mag >= DEAD_ZONE) {
+        const moveYaw = yaw - Math.atan2(jx, jy)
+        const dirX = -Math.sin(moveYaw)
+        const dirZ = -Math.cos(moveYaw)
+        const speed = AR_WALK_SPEED * (mag >= SPRINT_AT ? AR_SPRINT_MULTIPLIER : 1)
+        const dist = speed * dt * mag
+        stepX = dirX * dist
+        stepZ = dirZ * dist
+      }
     }
 
     // 3. Apply sub-stepped wall & furniture collision resolution
@@ -273,7 +195,9 @@ export default function ARPlayer({
 
     // Keep camera at realistic human eye height (1.55 m above floor) in 1:1 FPP mode
     const eyeYOffset = isLifeSize ? (tmpCamPos.y - anchor.position.y) / scale - HUMAN_EYE_HEIGHT : 0
-    debugRef.current.eyeHeight = isLifeSize ? HUMAN_EYE_HEIGHT : Number(((tmpCamPos.y - anchor.position.y) / scale).toFixed(2))
+    debugRef.current.eyeHeight = isLifeSize
+      ? HUMAN_EYE_HEIGHT
+      : Number(((tmpCamPos.y - anchor.position.y) / scale).toFixed(2))
 
     if (officeBodyRef?.current) {
       officeBodyRef.current.position.set(
@@ -288,18 +212,20 @@ export default function ARPlayer({
     playerPosRef.current.z = simZ
 
     // 4. Proximity interaction & room tracking across all 8 Checkpoint 2 stations
-    if (onNearChange) {
-      const near = findNearestInteractable(playerPosRef.current, AR_INTERACTION_POINTS)
+    if (onNearChange && enabled) {
+      const near = findNearestInteractable(playerPosRef.current, INTERACTION_POINTS)
       const id = near ? near.id : null
       if (id !== nearIdRef.current) {
         nearIdRef.current = id
         if (near) {
+          const meta = INTERACTION_REGISTRY[near.id] || {}
           onNearChange({
             id: near.id,
-            label: near.label,
-            subtitle: near.subtitle || near.description || '',
+            label: AR_STATION_LABELS[near.id] || meta.label || near.label || near.id,
+            subtitle: near.subtitle || meta.subtitle || near.description || '',
             description: near.description || '',
             room: near.room || '',
+            position: near.position,
           })
         } else {
           onNearChange(null)
@@ -307,7 +233,7 @@ export default function ARPlayer({
       }
     }
 
-    if (onRoomChange) {
+    if (onRoomChange && enabled) {
       const room = getRoomAt(simX, simZ)
       const nextRoomId = room ? room.id : null
       if (nextRoomId !== roomIdRef.current) {

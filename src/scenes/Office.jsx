@@ -18,6 +18,7 @@
  *   shadows            boolean  default true. One shadow-casting directional light.
  *   showInteractionMarkers boolean default false. Shows yellow debug rings at interaction anchors.
  *   reflections        boolean  default true. Environment reflections on glass / metal / screens.
+ *   showGround         boolean  default true. Outdoor ground, sidewalk and bushes (set false for AR).
  *   children                    rendered inside the office group (e.g. player, NPCs).
  *
  * INTEGRATION DATA (named exports, WORLD coordinates in metres, y up, floor at y = 0):
@@ -155,12 +156,13 @@ export default function Office({
   shadows = true,
   showInteractionMarkers = false,
   reflections = true,
+  showGround = true,
   children,
 }) {
   return (
     <group name="dunder-mifflin-office" position={position}>
       {withLighting && <OfficeLighting shadows={shadows} />}
-      <OfficeEnvironment cutaway={cutaway} showCeilingLights={showCeilingLights} reflections={reflections} />
+      <OfficeEnvironment cutaway={cutaway} showCeilingLights={showCeilingLights} reflections={reflections} showGround={showGround} />
 
       <Reception position={ROOMS.reception.center} />
       <Workspace position={ROOMS.workspace.center} />

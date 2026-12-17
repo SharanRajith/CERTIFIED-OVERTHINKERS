@@ -108,13 +108,17 @@ const WINDOWS = [
 /* ------------------------------------------------------------------ */
 /* Floors                                                              */
 /* ------------------------------------------------------------------ */
-export function Floors() {
+export function Floors({ showGround = true }) {
   return (
     <group name="floors">
-      {/* outside ground + sidewalk + entrance mat */}
-      <WorldBox position={[0, -0.06, 0]} size={[90, 0.05, 70]} tile={6} material={MAT.ground} shadow={false} />
-      <WorldBox position={[-10.5, -0.03, 11.6]} size={[6, 0.04, 3]} tile={2} material={MAT.concrete} shadow={false} />
-      <Box position={[-10.5, 0.004, 10.7]} size={[1.8, 0.01, 0.9]} material={MAT.mat} shadow={false} />
+      {/* outside ground + sidewalk + entrance mat (hidden for AR tabletop placement) */}
+      {showGround && (
+        <>
+          <WorldBox position={[0, -0.06, 0]} size={[90, 0.05, 70]} tile={6} material={MAT.ground} shadow={false} />
+          <WorldBox position={[-10.5, -0.03, 11.6]} size={[6, 0.04, 3]} tile={2} material={MAT.concrete} shadow={false} />
+          <Box position={[-10.5, 0.004, 10.7]} size={[1.8, 0.01, 0.9]} material={MAT.mat} shadow={false} />
+        </>
+      )}
       {Object.values(ROOMS).map((r) => (
         <WorldBox
           key={r.id}
@@ -372,17 +376,17 @@ export function ReflectionEnvironment() {
 }
 
 /** Complete shell: floors + walls + windows + doors + ceiling lights. */
-export default function OfficeEnvironment({ cutaway = true, showCeilingLights = true, reflections = true }) {
+export default function OfficeEnvironment({ cutaway = true, showCeilingLights = true, reflections = true, showGround = true }) {
   return (
     <group name="office-environment">
       {reflections && <ReflectionEnvironment />}
-      <Floors />
+      <Floors showGround={showGround} />
       <Walls cutaway={cutaway} />
       <Windows />
       <Doors cutaway={cutaway} />
       {showCeilingLights && <CeilingLights />}
       {/* exterior bushes along the front facade */}
-      {[-13.5, -7.5, -3, 3, 9, 13].map((x) => (
+      {showGround && [-13.5, -7.5, -3, 3, 9, 13].map((x) => (
         <mesh key={x} geometry={GEO.sphere} material={MAT.foliage} position={[x, 0.35, 10.7]} scale={[1.1, 0.7, 0.7]} castShadow />
       ))}
     </group>

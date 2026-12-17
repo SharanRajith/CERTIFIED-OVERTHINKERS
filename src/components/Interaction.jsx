@@ -7,11 +7,12 @@
  *   LEGACY_INTERACTION_ALIASES, resolveInteractionId,
  *   getInteractionPoint, getNearbyInteraction
  *
- * Supports all seven stations:
+ * Supports all eight stations:
  *   - receptionist-desk (legacy alias 'receptionist' resolves to 'receptionist-desk')
  *   - project-manager-desk
  *   - hr-desk
  *   - tech-desk
+ *   - meeting-assistant-desk (Sam — Meeting Assistant)
  *   - conference-room
  *   - memory-wall
  *   - rejoin-zone
@@ -33,6 +34,7 @@ export const STABLE_INTERACTION_IDS = Object.freeze({
   PROJECT_MANAGER_DESK: INTERACTION_IDS.PROJECT_MANAGER_DESK,
   HR_DESK: INTERACTION_IDS.HR_DESK,
   TECH_DESK: INTERACTION_IDS.TECH_DESK,
+  MEETING_ASSISTANT_DESK: INTERACTION_IDS.MEETING_ASSISTANT_DESK,
   CONFERENCE_ROOM: INTERACTION_IDS.CONFERENCE_ROOM,
   MEMORY_WALL: INTERACTION_IDS.MEMORY_WALL,
   REJOIN_ZONE: INTERACTION_IDS.REJOIN_ZONE,
@@ -53,42 +55,56 @@ export const INTERACTION_REGISTRY = Object.freeze({
   [STABLE_INTERACTION_IDS.RECEPTIONIST_DESK]: {
     id: STABLE_INTERACTION_IDS.RECEPTIONIST_DESK,
     label: 'Reception Desk',
+    panelId: 'receptionist',
     subtitle: 'Branch concierge, visitor check-in & routing',
     accentColor: '#2563eb',
   },
   [STABLE_INTERACTION_IDS.PROJECT_MANAGER_DESK]: {
     id: STABLE_INTERACTION_IDS.PROJECT_MANAGER_DESK,
     label: 'Project Manager Desk',
+    panelId: 'project-manager',
     subtitle: 'Sprint priorities, blockers & delivery status',
     accentColor: '#7c3aed',
   },
   [STABLE_INTERACTION_IDS.HR_DESK]: {
     id: STABLE_INTERACTION_IDS.HR_DESK,
     label: 'HR Desk',
+    panelId: 'hr',
     subtitle: 'People policies, onboarding & branch support',
     accentColor: '#db2777',
   },
   [STABLE_INTERACTION_IDS.TECH_DESK]: {
     id: STABLE_INTERACTION_IDS.TECH_DESK,
     label: 'Tech Support Desk',
+    panelId: 'tech-support',
     subtitle: 'System architecture, tickets & engineering handoffs',
     accentColor: '#0284c7',
+  },
+  [STABLE_INTERACTION_IDS.MEETING_ASSISTANT_DESK]: {
+    id: STABLE_INTERACTION_IDS.MEETING_ASSISTANT_DESK,
+    label: 'Sam',
+    panelId: 'meeting-assistant',
+    subtitle: 'Meeting Assistant — catch-ups, transcripts & action items',
+    accentColor: '#0d6f66',
   },
   [STABLE_INTERACTION_IDS.CONFERENCE_ROOM]: {
     id: STABLE_INTERACTION_IDS.CONFERENCE_ROOM,
     label: 'Conference Room',
+    panelId: 'conference-room',
     subtitle: 'Live meeting briefs, action items & catch-up',
     accentColor: '#0f766e',
   },
   [STABLE_INTERACTION_IDS.MEMORY_WALL]: {
     id: STABLE_INTERACTION_IDS.MEMORY_WALL,
     label: 'Memory Wall',
+    panelId: 'memory-wall',
     subtitle: 'Shared branch milestones, decisions & team lore',
     accentColor: '#d97706',
   },
   [STABLE_INTERACTION_IDS.REJOIN_ZONE]: {
     id: STABLE_INTERACTION_IDS.REJOIN_ZONE,
     label: 'RE:JOIN Zone',
+    panelId: 'rejoin-zone',
     subtitle: 'Personalized re-onboarding & context recovery',
     accentColor: '#19c2b0',
   },
@@ -121,7 +137,7 @@ export function createInteractionEvent(targetOrId) {
   return {
     id: canonicalId,
     room: officePoint?.room || targetObj.room || 'workspace',
-    label: officePoint?.label || meta.label || targetObj.label || canonicalId,
+    label: meta.label || officePoint?.label || targetObj.label || canonicalId,
     position: [pos[0], pos[1], pos[2]],
   }
 }
@@ -133,7 +149,8 @@ function enrichPoint(point) {
   return {
     ...point,
     id: canonicalId,
-    label: point.label || meta.label || canonicalId,
+    label: meta.label || point.label || canonicalId,
+    panelId: meta.panelId || canonicalId,
     subtitle: point.subtitle || meta.subtitle || point.description || '',
     accentColor: point.accentColor || meta.accentColor || '#f0c419',
     anchor: point.approach || point.position,
@@ -264,7 +281,7 @@ export function InteractionPrompt({ target, onInteract, visible = true }) {
 
   const canonicalId = resolveInteractionId(target.id)
   const meta = INTERACTION_REGISTRY[canonicalId] || {}
-  const label = target.label || meta.label || canonicalId
+  const label = meta.label || target.label || canonicalId
   const subtitle = target.subtitle || meta.subtitle || target.description || ''
   const accentColor = target.accentColor || meta.accentColor || '#38bdf8'
 

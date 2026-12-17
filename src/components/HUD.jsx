@@ -9,6 +9,7 @@ import {
   UserCheck,
 } from 'lucide-react';
 import { EMPLOYEE_PROFILE, OFFICE_ZONES } from '../data/meetingData';
+import { resolveInteractionId } from '../scenes/Office';
 
 export default function HUD({
   employee = EMPLOYEE_PROFILE,
@@ -18,8 +19,11 @@ export default function HUD({
   playerPosition = [-10.5, 0, 8.4],
   onOpenZone,
 }) {
-  const currentZoneInfo = OFFICE_ZONES[activeZone] || OFFICE_ZONES.office;
-  const nearbyZoneInfo = nearbyZone ? OFFICE_ZONES[nearbyZone] : null;
+  const currentZoneInfo =
+    OFFICE_ZONES[resolveInteractionId(activeZone)] || OFFICE_ZONES.office;
+  const nearbyZoneInfo = nearbyZone
+    ? OFFICE_ZONES[resolveInteractionId(nearbyZone)]
+    : null;
 
   return (
     <div className="hud-layer" aria-label="Employee Heads-Up Display">

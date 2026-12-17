@@ -15,7 +15,7 @@
  *   INTERACTION_ANCHORS       { id: { room, local:[x,y,z], approach:[x,y,z], radius, description } }
  */
 import {
-  MAT, GEO, Box, Cyl, Sign, LogoSign,
+  MAT, GEO, Box, Cyl, Sign, LogoSign, AIColleague,
   ReceptionDesk, Computer, Phone, Mug, OfficeChair, Chair, Sofa, CoffeeTable, Plant, TrashBin,
   WallClock, Picture, DeskPod, deskPodSeat, Workstation, WORKSTATION_CHAIR_OFFSET, Cabinet, Copier, PaperBoxes, WaterCooler,
   MeetingTable, Whiteboard, ProjectorScreen, Projector, Bookshelf,
@@ -233,6 +233,14 @@ export function Reception(props) {
       <Cyl position={[-0.5, 1.23, -0.68]} size={[0.14, 0.14, 0.14]} material={MAT.waterBlue} shadow={false} />
       <Box position={[0.9, 1.185, -0.7]} size={[0.25, 0.01, 0.18]} material={MAT.paper} shadow={false} />
       <OfficeChair position={RECEPTION_CHAIR} />
+      <AIColleague
+        name="Alex"
+        role="Receptionist"
+        shirtColor="#b97d95"
+        hairColor="#3d2b24"
+        badgeColor="#f4ccd4"
+        position={[RECEPTION_CHAIR[0], 0, RECEPTION_CHAIR[2] + 0.12]}
+      />
       <TrashBin position={[1.7, 0, -2.3]} />
 
       {/* waiting area along the west wall */}
@@ -308,15 +316,35 @@ export function Workspace(props) {
       <DeskPod position={WORKSPACE_PODS.accounting} seed={4} />
       <Sign text="ACCOUNTING" size={[1.0, 0.22]} position={[3.4, 1.42, 4.84]} fg="#1f3a68" bg="#e8e2d2" />
       <Sign text="SALES" size={[0.8, 0.22]} position={[-3, 1.42, -0.46]} fg="#1f3a68" bg="#e8e2d2" />
-      {/* desk labels for the HR, tech-support and Sam meeting-assistant workstations */}
-      <Sign text="HR" size={[0.5, 0.22]} position={[WORKSPACE_PODS.nw[0] + HR_SEAT.desk[0], 1.42, WORKSPACE_PODS.nw[2] + 0.04]} fg="#ffffff" bg="#7a2e5a" />
-      <Sign text="IT SUPPORT" size={[0.9, 0.22]} position={[WORKSPACE_PODS.ne[0] + TECH_SEAT.desk[0], 1.42, WORKSPACE_PODS.ne[2] + 0.04]} fg="#ffffff" bg="#1f4f9c" />
+      {/* desk labels for the HR, tech-support, and Sam meeting-assistant workstations */}
+      <Sign text="HR · RYAN" size={[0.85, 0.22]} position={[WORKSPACE_PODS.nw[0] + HR_SEAT.desk[0], 1.42, WORKSPACE_PODS.nw[2] + 0.04]} fg="#ffffff" bg="#7a2e5a" />
+      <Sign text="IT SUPPORT · ZARA" size={[1.15, 0.22]} position={[WORKSPACE_PODS.ne[0] + TECH_SEAT.desk[0], 1.42, WORKSPACE_PODS.ne[2] + 0.04]} fg="#ffffff" bg="#1f4f9c" />
       <Sign
         text={'SAM\nMEETING ASSISTANT'}
         size={[1.45, 0.34]}
         position={[WORKSPACE_PODS.e[0] + SAM_SEAT.desk[0], 1.47, WORKSPACE_PODS.e[2] + 0.04]}
         fg="#ffffff"
         bg="#0d6f66"
+      />
+
+      {/* AI Colleagues at HR & Tech Support workstations */}
+      <AIColleague
+        name="Ryan"
+        role="HR Desk"
+        shirtColor="#db2777"
+        hairColor="#4a3525"
+        badgeColor="#f472b6"
+        position={add(WORKSPACE_PODS.nw, HR_SEAT.chair)}
+        rotation={[0, Math.PI, 0]}
+      />
+      <AIColleague
+        name="Zara"
+        role="Tech Support"
+        shirtColor="#0284c7"
+        hairColor="#2b1e2e"
+        badgeColor="#38bdf8"
+        position={add(WORKSPACE_PODS.ne, TECH_SEAT.chair)}
+        rotation={[0, Math.PI, 0]}
       />
 
       {/* Memory Wall on the north wall */}
@@ -399,6 +427,15 @@ export function ManagerCabin(props) {
     <group name="room:manager-cabin" userData={{ roomId: 'manager-cabin' }} {...props}>
       {/* manager sits east of the desk looking out through the glass wall at the bullpen */}
       <Workstation position={MANAGER_DESK.position} rotation={[0, MANAGER_DESK.yaw, 0]} deskWidth={MANAGER_DESK.width} chairMaterial={MAT.leather} clutter={1} />
+      <AIColleague
+        name="Maya"
+        role="Project Manager"
+        shirtColor="#7c3aed"
+        hairColor="#1f1a18"
+        badgeColor="#c8b6ff"
+        position={MANAGER_CHAIR}
+        rotation={[0, -HALF_PI, 0]}
+      />
       <Mug position={[0.45, DESK_TOP, -0.5]} material={MAT.red} />
       <Sign text="REGIONAL MANAGER" size={[0.5, 0.1]} position={[0.24, 0.82, 0.75]} rotation={[0, -HALF_PI, 0]} fg="#ffffff" bg="#1c1d20" />
       <Chair position={[-0.6, 0, -0.3]} rotation={[0, HALF_PI, 0]} />

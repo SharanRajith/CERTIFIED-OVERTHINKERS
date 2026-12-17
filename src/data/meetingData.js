@@ -348,6 +348,17 @@ export const OFFICE_ZONES = {
     description: 'Diagnose branch WiFi, conference AV, and IT tickets with Tech Support.',
     accent: '#0284c7',
   },
+  'meeting-assistant-desk': {
+    id: 'meeting-assistant-desk',
+    label: 'Sam — Meeting Assistant',
+    shortLabel: 'Sam Desk',
+    panel: 'meeting-assistant-desk',
+    position: [1.1, 0, -1.2],
+    cameraPosition: [1.1, 5.8, 3.8],
+    cameraTarget: [1.1, 1.0, -1.2],
+    description: 'Ask Sam about meeting schedules, transcripts, decisions, and action items.',
+    accent: '#0d6f66',
+  },
   'memory-wall': {
     id: 'memory-wall',
     label: 'Memory Wall',

@@ -20,6 +20,7 @@ import {
 } from 'lucide-react';
 import { EMPLOYEE_PROFILE, MEETING } from '../data/meetingData';
 import { MISSED_SUMMARY, MISSED_TOPICS } from '../data/rejoinData';
+import { askMeeting } from '../services/aiWorkerService';
 import { TODAY } from '../services/receptionistService';
 import './ConferenceMeetingPanel.css';
 
@@ -146,7 +147,7 @@ export default function ConferenceMeetingPanel({
     },
   ];
 
-  const sendSamMessage = (rawText, { skipUserAppend = false } = {}) => {
+  const sendSamMessage = async (rawText, { skipUserAppend = false } = {}) => {
     const trimmed = rawText.trim();
     if (!trimmed) {
       setSamError('Please enter a message for Sam before sending.');
@@ -159,34 +160,45 @@ export default function ConferenceMeetingPanel({
     }
     setSamLoading(true);
 
-    samTimerRef.current = setTimeout(() => {
-      try {
-        const lower = trimmed.toLowerCase();
-        if (lower === '/error' || lower.includes('simulate error')) {
-          throw new Error('Sam (Meeting Assistant) could not reach the room log. Please retry.');
-        }
-
-        let reply = `Sam logged "${trimmed}" for Meeting ${MEETING_ID}. `;
-        if (lower.includes('agenda') || lower.includes('schedule')) {
-          reply =
-            'Today in Conference Room B: Weekly Sales Strategy wrapped at 11:15 AM, Performance Reviews start at 2:00 PM, and Holiday Planning at 4:30 PM.';
-        } else if (lower.includes('id') || lower.includes('join')) {
-          reply = `You can join anytime using Meeting ID ${MEETING_ID}. Mic & camera controls are active in the Live Meeting tab.`;
-        } else if (lower.includes('miss') || lower.includes('rejoin')) {
-          reply =
-            'The RE:JOIN Overlay summarizes what happened from 10:48–11:15 AM, including The Dunder Deal approval and your two follow-up tasks.';
-        } else {
-          reply += 'You can also open the RE:JOIN Overlay or full RE:JOIN Zone for transcript details.';
-        }
-
-        setSamMessages((prev) => [...prev, { role: 'assistant', text: reply }]);
-      } catch (err) {
-        setSamFailedQuery(trimmed);
-        setSamError(err?.message || 'Unable to contact Sam right now.');
-      } finally {
-        setSamLoading(false);
+    try {
+      const lower = trimmed.toLowerCase();
+      if (lower === '/error' || lower.includes('simulate error')) {
+        throw new Error('Sam (Meeting Assistant) could not reach the room log. Please retry.');
       }
-    }, 450);
+
+      const samResult = await askMeeting({
+        meetingId: MEETING.id,
+        question: trimmed,
+        fallbackOnError: false,
+      });
+
+      let reply;
+      let sourceLabel = 'Demo Fallback';
+      if (samResult.ok && samResult.answer) {
+        reply = samResult.answer;
+        sourceLabel = 'Live AI';
+      } else if (lower.includes('agenda') || lower.includes('schedule')) {
+        reply =
+          'Today in Conference Room B: Weekly Sales Strategy wrapped at 11:15 AM, Performance Reviews start at 2:00 PM, and Holiday Planning at 4:30 PM.';
+      } else if (lower.includes('id') || lower.includes('join')) {
+        reply = `You can join anytime using Meeting ID ${MEETING_ID}. Mic & camera controls are active in the Live Meeting tab.`;
+      } else if (lower.includes('miss') || lower.includes('rejoin')) {
+        reply =
+          'The RE:JOIN Overlay summarizes what happened from 10:48–11:15 AM, including The Dunder Deal approval and your two follow-up tasks.';
+      } else {
+        reply = `Sam logged "${trimmed}" for Meeting ${MEETING_ID}. You can also open the RE:JOIN Overlay or full RE:JOIN Zone for transcript details.`;
+      }
+
+      setSamMessages((prev) => [
+        ...prev,
+        { role: 'assistant', text: `${reply}\n\n[${sourceLabel}]` },
+      ]);
+    } catch (err) {
+      setSamFailedQuery(trimmed);
+      setSamError(err?.message || 'Unable to contact Sam right now.');
+    } finally {
+      setSamLoading(false);
+    }
   };
 
   const handleSamSubmit = (e) => {

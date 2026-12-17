@@ -9,8 +9,15 @@ import {
   Users,
   X,
 } from 'lucide-react';
-import { queryWorkersAI } from '../services/workersAiClient';
+import { MEETING } from '../data/meetingData';
+import { askMeeting, chatWithColleague } from '../services/aiWorkerService';
 import './DeskStationPanel.css';
+
+const STATION_ROLE_MAP = {
+  'project-manager-desk': 'maya',
+  'hr-desk': 'ryan',
+  'tech-desk': 'zara',
+};
 
 const STATION_CONFIG = {
   'project-manager-desk': {
@@ -148,6 +155,7 @@ export default function DeskStationPanel({
   const [lastFailedQuery, setLastFailedQuery] = useState('');
   const chatEndRef = useRef(null);
   const timerRef = useRef(null);
+  const conversationIdsRef = useRef({});
 
   useEffect(() => {
     if (stationId && STATION_CONFIG[stationId]) {
@@ -220,25 +228,46 @@ export default function DeskStationPanel({
     setLoadingByStation((prev) => ({ ...prev, [currentId]: true }));
 
     const targetStationId = currentId;
-    const historySnapshot = messages;
+    const role = STATION_ROLE_MAP[targetStationId];
     (async () => {
       try {
         let reply = generateColleagueReply(cfg, trimmed);
-        try {
-          const aiResult = await queryWorkersAI({
-            stationId: targetStationId,
-            query: trimmed,
-            history: historySnapshot,
+        let sourceLabel = 'Demo Fallback';
+
+        if (role) {
+          const aiResult = await chatWithColleague({
+            role,
+            message: trimmed,
+            conversationId: conversationIdsRef.current[targetStationId],
+            fallbackOnError: false,
           });
-          reply = aiResult.answer;
-        } catch {
-          // Fall back cleanly to local colleague reply when /api/ai/chat is unavailable
+          if (aiResult.ok && aiResult.reply) {
+            reply = aiResult.reply;
+            sourceLabel = 'Live AI';
+            if (aiResult.conversationId) {
+              conversationIdsRef.current[targetStationId] = aiResult.conversationId;
+            }
+          }
+        } else if (targetStationId === 'meeting-assistant-desk') {
+          const samResult = await askMeeting({
+            meetingId: MEETING.id,
+            question: trimmed,
+            fallbackOnError: false,
+          });
+          if (samResult.ok && samResult.answer) {
+            reply = samResult.answer;
+            sourceLabel = 'Live AI';
+          }
         }
+
         setMessagesByStation((prev) => {
           const current = prev[targetStationId] || [{ role: 'assistant', text: cfg.greeting }];
           return {
             ...prev,
-            [targetStationId]: [...current, { role: 'assistant', text: reply }],
+            [targetStationId]: [
+              ...current,
+              { role: 'assistant', text: `${reply}\n\n[${sourceLabel}]` },
+            ],
           };
         });
       } catch (err) {

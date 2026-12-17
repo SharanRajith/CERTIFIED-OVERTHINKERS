@@ -83,6 +83,7 @@ const CANONICAL_PANEL_BY_ID = {
   'project-manager-desk': 'project-manager-desk',
   'hr-desk': 'hr-desk',
   'tech-desk': 'tech-desk',
+  'meeting-assistant-desk': 'meeting-assistant-desk',
   'conference-room': 'conference-room',
   'rejoin-zone': 'rejoin-zone',
   'memory-wall': 'memory-wall',
@@ -570,7 +571,8 @@ export default function App() {
             isOpen={
               activePanel === 'project-manager-desk' ||
               activePanel === 'hr-desk' ||
-              activePanel === 'tech-desk'
+              activePanel === 'tech-desk' ||
+              activePanel === 'meeting-assistant-desk'
             }
             onClose={closePanel}
             interactionEvent={activeInteractionEvent}

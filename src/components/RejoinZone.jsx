@@ -13,7 +13,7 @@ import {
   MISSED_SUMMARY, MISSED_TOPICS, MISSED_TRANSCRIPT,
   askAI, SUGGESTED_QUESTIONS,
 } from "../data/rejoinData.js";
-import { queryWorkersAI } from "../services/workersAiClient.js";
+import { askMeeting, summarizeMeeting } from "../services/aiWorkerService.js";
 import "./RejoinZone.css";
 
 /* ─── Config ─────────────────────────────────────────── */
@@ -80,11 +80,17 @@ function SpeedToggle({ value, onChange }) {
 }
 
 /* ─── SummaryTab ─────────────────────────────────────── */
-function SummaryTab({ speed }) {
-  const text = speed === "brief" ? MISSED_SUMMARY.brief : MISSED_SUMMARY.detailed;
+function SummaryTab({ speed, liveSummary }) {
+  const isLive = liveSummary?.source === "live";
+  const text = isLive
+    ? liveSummary.summary
+    : (speed === "brief" ? MISSED_SUMMARY.brief : MISSED_SUMMARY.detailed);
+  const topics = isLive && liveSummary.topics?.length > 0
+    ? liveSummary.topics.map((title, idx) => ({ id: `live-${idx}`, tag: "Topic", title }))
+    : MISSED_TOPICS;
 
   return (
-    <div className="rz-summary" key={speed}>
+    <div className="rz-summary" key={`${speed}-${liveSummary?.source || "demo"}`}>
       <p className="rz-summary__text">{text}</p>
 
       <div className="rz-summary__section">
@@ -102,7 +108,7 @@ function SummaryTab({ speed }) {
       <div className="rz-summary__section">
         <h4 className="rz-sh">Topics Covered While You Were Away</h4>
         <div className="rz-topic-pills">
-          {MISSED_TOPICS.map((t) => (
+          {topics.map((t) => (
             <span key={t.id} className="rz-topic-pill">
               <strong>{t.tag}:</strong> {t.title}
             </span>
@@ -187,9 +193,21 @@ function TimelineTab() {
 }
 
 /* ─── DecisionsTab (missed decisions only) ──────────── */
-function DecisionsTab() {
+function DecisionsTab({ liveSummary }) {
   const [openId, setOpen] = useState(null);
-  const decisions = MISSED_EVENTS.filter((e) => e.type === "decision");
+  const liveDecisions =
+    liveSummary?.source === "live" && Array.isArray(liveSummary.decisions)
+      ? liveSummary.decisions.map((d, idx) => ({
+          id: `live-dec-${idx}`,
+          title: d.title,
+          timestamp: d.timestamp || "Missed interval",
+          summary: d.details || d.title,
+          decision: { outcome: "Recorded" },
+        }))
+      : null;
+  const decisions = liveDecisions && liveDecisions.length > 0
+    ? liveDecisions
+    : MISSED_EVENTS.filter((e) => e.type === "decision");
 
   if (decisions.length === 0) {
     return <p className="rz-empty">No decisions were recorded after you disconnected.</p>;
@@ -270,11 +288,25 @@ function DecisionsTab() {
   );
 }
 
-/* ─── TasksTab (Jim's tasks only) ───────────────────── */
-function TasksTab() {
+/* ─── TasksTab (Jim's tasks / live action items) ───── */
+function TasksTab({ liveSummary }) {
+  const liveTasks =
+    liveSummary?.source === "live" && Array.isArray(liveSummary.actionItems)
+      ? liveSummary.actionItems.map((item, idx) => ({
+          id: `live-task-${idx}`,
+          title: item.task,
+          description: item.owner ? `Assigned owner: ${item.owner}` : "Owner: Unassigned",
+          ownerName: item.owner || "Unassigned",
+          status: "pending",
+          priority: "medium",
+          dueDate: item.dueDate || "Not specified",
+        }))
+      : null;
+  const items = liveTasks && liveTasks.length > 0 ? liveTasks : JIM_TASKS;
+
   return (
     <div className="rz-tasks">
-      {JIM_TASKS.map((task) => {
+      {items.map((task) => {
         const owner     = PARTICIPANT_MAP[task.owner];
         const statusC   = STATUS_COLOR[task.status]      ?? "#ffb800";
         const priorityC = PRIORITY_COLOR[task.priority]  ?? "#ffb800";
@@ -291,12 +323,17 @@ function TasksTab() {
               </div>
               <p className="rz-task__desc">{task.description}</p>
               <div className="rz-task__meta">
-                {owner && (
+                {owner ? (
                   <span className="rz-task__owner" style={{ "--pc": owner.color }}>
                     <span className="rz-task__owner-av">{owner.avatar}</span>
                     {owner.name}
                   </span>
-                )}
+                ) : task.ownerName ? (
+                  <span className="rz-task__owner" style={{ "--pc": "#00d4ff" }}>
+                    <span className="rz-task__owner-av">{task.ownerName.slice(0, 2).toUpperCase()}</span>
+                    {task.ownerName}
+                  </span>
+                ) : null}
                 <span className="rz-task__status" style={{ color: statusC }}>
                   {task.status.replace("-", " ")}
                 </span>
@@ -387,7 +424,7 @@ function TranscriptTab() {
 }
 
 /* ─── Ask AI section (Private AI question box) ─────────── */
-function AskAISection() {
+function AskAISection({ missedInterval }) {
   const [messages, setMessages] = useState([]);
   const [input, setInput]       = useState("");
   const [typing, setTyping]     = useState(false);
@@ -416,23 +453,17 @@ function AskAISection() {
       if (q.toLowerCase() === "/error" || q.toLowerCase().includes("simulate error")) {
         throw new Error("Private RE:JOIN AI failed to respond. Please retry.");
       }
-      let answer;
-      try {
-        const aiResult = await queryWorkersAI({
-          stationId: "rejoin-zone",
-          query: q,
-          history: messages.map((m) => ({
-            role: m.role === "ai" ? "assistant" : m.role,
-            text: m.text,
-          })),
-        });
-        answer = aiResult.answer;
-      } catch {
-        answer = askAI(q).answer;
-      }
+      const aiResult = await askMeeting({
+        meetingId: MEETING.id,
+        question: q,
+        missedInterval,
+        fallbackOnError: true,
+      });
+      const answer = aiResult.answer || askAI(q).answer;
+      const sourceLabel = aiResult.source === "live" ? "Live AI · Sam" : "Demo Fallback";
       setMessages((prev) => [
         ...prev,
-        { id: Date.now() + 1, role: "ai", text: answer },
+        { id: Date.now() + 1, role: "ai", text: `${answer}\n\n[${sourceLabel}]` },
       ]);
     } catch (err) {
       setLastQuery(q);
@@ -440,7 +471,7 @@ function AskAISection() {
     } finally {
       setTyping(false);
     }
-  }, [messages]);
+  }, [missedInterval]);
 
   return (
     <section className="rz-ask" aria-label="Private AI question box">
@@ -535,6 +566,35 @@ function AskAISection() {
 export default function RejoinZone({ isOpen, onClose, onReturn }) {
   const [speed, setSpeed] = useState("brief");
   const [tab, setTab]     = useState("summary");
+  const [intervalStart, setIntervalStart] = useState(JIM_SCENARIO.disconnectedAt);
+  const [intervalEnd, setIntervalEnd]     = useState(MEETING.endTime);
+  const [summaryLoading, setSummaryLoading] = useState(false);
+  const [summaryError, setSummaryError]     = useState("");
+  const [liveSummary, setLiveSummary]       = useState(null);
+
+  const loadSummary = useCallback(async (startVal, endVal, signal) => {
+    setSummaryLoading(true);
+    setSummaryError("");
+    const result = await summarizeMeeting({
+      meetingId: MEETING.id,
+      missedInterval: { start: startVal, end: endVal },
+      signal,
+      fallbackOnError: true,
+    });
+    if (signal?.aborted) return;
+    setLiveSummary(result);
+    if (!result.ok && result.error?.status === 400) {
+      setSummaryError(result.error.message);
+    }
+    setSummaryLoading(false);
+  }, []);
+
+  useEffect(() => {
+    if (!isOpen) return undefined;
+    const controller = new AbortController();
+    loadSummary(JIM_SCENARIO.disconnectedAt, MEETING.endTime, controller.signal);
+    return () => controller.abort();
+  }, [isOpen, loadSummary]);
 
   useEffect(() => {
     if (!isOpen) return;
@@ -545,6 +605,7 @@ export default function RejoinZone({ isOpen, onClose, onReturn }) {
 
   const missedDecisions   = MISSED_EVENTS.filter((e) => e.type === "decision").length;
   const missedDiscussions = MISSED_EVENTS.filter((e) => e.type === "discussion").length;
+  const activeInterval    = { start: intervalStart, end: intervalEnd };
 
   if (!isOpen) return null;
 
@@ -599,6 +660,42 @@ export default function RejoinZone({ isOpen, onClose, onReturn }) {
         {/* ── Controls ── */}
         <div className="rz-controls">
           <SpeedToggle value={speed} onChange={setSpeed} />
+          <form
+            className="rz-interval"
+            onSubmit={(e) => {
+              e.preventDefault();
+              loadSummary(intervalStart, intervalEnd);
+            }}
+          >
+            <label className="rz-interval__label">
+              Missed
+              <input
+                type="text"
+                className="rz-interval__input"
+                value={intervalStart}
+                onChange={(e) => setIntervalStart(e.target.value)}
+                aria-label="Missed interval start time"
+              />
+            </label>
+            <span className="rz-interval__sep">–</span>
+            <input
+              type="text"
+              className="rz-interval__input"
+              value={intervalEnd}
+              onChange={(e) => setIntervalEnd(e.target.value)}
+              aria-label="Missed interval end time"
+            />
+            <button type="submit" className="rz-interval__btn" disabled={summaryLoading}>
+              {summaryLoading ? "Syncing…" : "Catch Up"}
+            </button>
+            <span className={`rz-source-pill rz-source-pill--${liveSummary?.source === "live" ? "live" : "demo"}`}>
+              {summaryLoading
+                ? "Syncing Sam…"
+                : liveSummary?.source === "live"
+                  ? "Live AI · Sam"
+                  : "Demo Fallback"}
+            </span>
+          </form>
           <nav className="rz-tabs" role="tablist" aria-label="Catch-up sections">
             {["summary", "topics", "decisions", "tasks", "transcript", "timeline"].map((t) => (
               <button
@@ -615,18 +712,24 @@ export default function RejoinZone({ isOpen, onClose, onReturn }) {
           </nav>
         </div>
 
+        {summaryError && (
+          <div className="rz-ask__error" role="alert" style={{ margin: "0 20px 8px" }}>
+            <span>{summaryError}</span>
+          </div>
+        )}
+
         {/* ── Body ── */}
         <div className="rz-body">
-          {tab === "summary"    && <SummaryTab    speed={speed} />}
+          {tab === "summary"    && <SummaryTab    speed={speed} liveSummary={liveSummary} />}
           {tab === "topics"     && <TopicsTab     />}
-          {tab === "decisions"  && <DecisionsTab  />}
-          {tab === "tasks"      && <TasksTab      />}
+          {tab === "decisions"  && <DecisionsTab  liveSummary={liveSummary} />}
+          {tab === "tasks"      && <TasksTab      liveSummary={liveSummary} />}
           {tab === "transcript" && <TranscriptTab />}
           {tab === "timeline"   && <TimelineTab   />}
         </div>
 
         {/* ── Ask AI ── */}
-        <AskAISection />
+        <AskAISection missedInterval={activeInterval} />
 
         {/* ── REJOIN button ── */}
         <div className="rz-rejoin-wrap">

@@ -8,7 +8,7 @@
  */
 import { useState, useEffect, useRef, useCallback } from "react";
 import { processQuery } from "../services/receptionistService.js";
-import { queryWorkersAI } from "../services/workersAiClient.js";
+import { askReceptionist } from "../services/aiWorkerService.js";
 import "./Receptionist.css";
 
 function nowHHMM() {
@@ -125,6 +125,7 @@ export default function Receptionist({ isOpen, onClose, onNavigate }) {
   const [lastQuery, setLastQuery] = useState("");
   const bottomRef               = useRef(null);
   const inputRef                = useRef(null);
+  const conversationIdRef       = useRef(null);
 
   /* Reset to welcome on every open */
   useEffect(() => {
@@ -135,6 +136,7 @@ export default function Receptionist({ isOpen, onClose, onNavigate }) {
       setInChat(false);
       setError("");
       setLastQuery("");
+      conversationIdRef.current = null;
     }
   }, [isOpen]);
 
@@ -177,26 +179,22 @@ export default function Receptionist({ isOpen, onClose, onNavigate }) {
       if (q.toLowerCase() === "/error" || q.toLowerCase().includes("simulate error")) {
         throw new Error("Reception assistant temporarily unreachable. Please retry.");
       }
-      const localMatch = processQuery(q);
-      let answer = localMatch.answer;
-      try {
-        const aiResult = await queryWorkersAI({
-          stationId: "receptionist-desk",
-          query: q,
-          history: messages,
-        });
-        answer = aiResult.answer;
-      } catch {
-        // Fallback cleanly to local knowledge base if /api/ai/chat is unavailable
+      const aiResult = await askReceptionist(q, {
+        conversationId: conversationIdRef.current,
+      });
+      if (aiResult.conversationId) {
+        conversationIdRef.current = aiResult.conversationId;
       }
+      const answer = aiResult.answer || processQuery(q).answer;
+      const sourceTag = aiResult.source === "live" ? "Live AI" : "Demo Fallback";
       setMessages((prev) => [
         ...prev,
         {
           id: Date.now() + 1,
           role: "assistant",
           text: answer,
-          navigateTo: localMatch.navigateTo ?? null,
-          time: nowHHMM(),
+          navigateTo: aiResult.navigateTo ?? null,
+          time: `${nowHHMM()} · ${sourceTag}`,
         },
       ]);
     } catch (err) {
@@ -205,7 +203,7 @@ export default function Receptionist({ isOpen, onClose, onNavigate }) {
     } finally {
       setTyping(false);
     }
-  }, [messages]);
+  }, []);
 
   const handleSubmit = useCallback(
     (e) => { e.preventDefault(); send(input); },
@@ -219,6 +217,7 @@ export default function Receptionist({ isOpen, onClose, onNavigate }) {
     setInChat(false);
     setError("");
     setLastQuery("");
+    conversationIdRef.current = null;
   }, []);
 
   if (!isOpen) return null;

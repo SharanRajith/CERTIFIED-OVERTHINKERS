@@ -497,13 +497,16 @@ export function Phone(props) {
   )
 }
 
+/** Chair offset from the desk centre (sitter on the +Z side, facing -Z). */
+export const WORKSTATION_CHAIR_OFFSET = 0.7
+
 /** Desk + computer + office chair. Sitter sits on +Z side facing -Z (toward the monitor). */
 export function Workstation({ chairMaterial = MAT.chair, deskWidth = 1.6, clutter = 0, ...props }) {
   return (
     <group {...props}>
       <Desk width={deskWidth} />
       <Computer position={[0, DESK_HEIGHT, -0.12]} rotation={[0, 0, 0]} />
-      <OfficeChair position={[0, 0, 0.7]} rotation={[0, Math.PI, 0]} material={chairMaterial} />
+      <OfficeChair position={[0, 0, WORKSTATION_CHAIR_OFFSET]} rotation={[0, Math.PI, 0]} material={chairMaterial} />
       {clutter % 2 === 0 && <Box position={[0.5, DESK_HEIGHT + 0.03, 0.12]} size={[0.22, 0.06, 0.3]} material={MAT.paper} />}
       {clutter % 3 === 0 && <Mug position={[-0.45, DESK_HEIGHT, 0.2]} />}
       {clutter % 3 === 1 && <Phone position={[-0.5, DESK_HEIGHT, 0.05]} />}
@@ -525,17 +528,35 @@ export function Partition({ width = 1.6, height = 1.25, ...props }) {
  * Pod of workstations: `cols` desks on the front row (facing -Z) and `cols` on the back row,
  * separated by partitions. Footprint ≈ cols*1.7 wide × 1.8 deep (desks) / 3.0 deep incl. chairs.
  */
+export const DESK_POD_PITCH = 1.7 // desk-to-desk spacing along X
+export const DESK_POD_ROW_OFFSET = 0.5 // desk centre distance from the central partition
+
+/**
+ * Pod-local seat of one workstation in a DeskPod (same maths DeskPod renders with).
+ * row "front" = +Z side (sitter faces -Z), "back" = -Z side (sitter faces +Z).
+ * Returns { desk, chair, aisle } where aisle is a free standing spot behind the chair.
+ */
+export function deskPodSeat({ cols = 2, col = 0, row = 'front' } = {}) {
+  const x = (col - (cols - 1) / 2) * DESK_POD_PITCH
+  const s = row === 'front' ? 1 : -1
+  return {
+    desk: [x, 0, s * DESK_POD_ROW_OFFSET],
+    chair: [x, 0, s * (DESK_POD_ROW_OFFSET + WORKSTATION_CHAIR_OFFSET)],
+    aisle: [x, 0, s * (DESK_POD_ROW_OFFSET + WORKSTATION_CHAIR_OFFSET + 0.8)],
+  }
+}
+
 export function DeskPod({ cols = 2, seed = 0, ...props }) {
-  const pitch = 1.7
+  const pitch = DESK_POD_PITCH
   const w = cols * pitch
   const xs = Array.from({ length: cols }, (_, i) => (i - (cols - 1) / 2) * pitch)
   return (
     <group {...props}>
       {xs.map((x, i) => (
-        <Workstation key={`f${i}`} position={[x, 0, 0.5]} clutter={seed + i} />
+        <Workstation key={`f${i}`} position={[x, 0, DESK_POD_ROW_OFFSET]} clutter={seed + i} />
       ))}
       {xs.map((x, i) => (
-        <Workstation key={`b${i}`} position={[x, 0, -0.5]} rotation={[0, Math.PI, 0]} clutter={seed + i + 1} />
+        <Workstation key={`b${i}`} position={[x, 0, -DESK_POD_ROW_OFFSET]} rotation={[0, Math.PI, 0]} clutter={seed + i + 1} />
       ))}
       <Partition width={w} position={[0, 0, 0]} />
       {xs.slice(1).map((x, i) => (

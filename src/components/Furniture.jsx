@@ -23,6 +23,7 @@ export const GEO = {
   cyl: new THREE.CylinderGeometry(0.5, 0.5, 1, 14),
   sphere: new THREE.IcosahedronGeometry(0.5, 1),
   plane: new THREE.PlaneGeometry(1, 1),
+  taper: new THREE.CylinderGeometry(0.5, 0.42, 1, 14), // wider at the top (bins)
 }
 
 /* ------------------------------------------------------------------ */
@@ -779,9 +780,18 @@ export function Plant({ scale = 1, ...props }) {
   )
 }
 
+/** Office wastebasket: tapered metal body, white liner folded over the rim, open top. Origin = floor. */
 export function TrashBin(props) {
-  return <Cyl size={[0.3, 0.36, 0.3]} position={[0, 0.18, 0]} material={MAT.darkMetal} {...props} />
+  return (
+    <group {...props}>
+      <mesh geometry={GEO.taper} material={MAT.darkMetal} position={[0, 0.17, 0]} scale={[0.3, 0.34, 0.3]} castShadow receiveShadow />
+      <Cyl position={[0, 0.335, 0]} size={[0.312, 0.05, 0.312]} material={MAT.paper} />
+      <Cyl position={[0, 0.362, 0]} size={[0.26, 0.004, 0.26]} material={MAT.black} shadow={false} />
+      <mesh geometry={GEO.sphere} material={MAT.paper} position={[0.04, 0.37, -0.03]} scale={0.08} castShadow />
+    </group>
+  )
 }
+
 
 /** Origin = surface. */
 export function Mug({ material = MAT.white, ...props }) {

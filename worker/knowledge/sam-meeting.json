@@ -1,0 +1,190 @@
+{
+  "meetingId": "mtg-2026-12-15-sales-weekly",
+  "title": "Weekly Sales Strategy",
+  "subtitle": "Q4 Push — Make It Count",
+  "date": "December 15, 2026",
+  "startTime": "10:00 AM",
+  "endTime": "11:15 AM",
+  "durationMinutes": 75,
+  "location": "Conference Room B — Dunder Mifflin Scranton",
+  "status": "completed",
+  "participants": [
+    { "id": "michael", "name": "Michael Scott", "role": "Regional Manager" },
+    { "id": "dwight", "name": "Dwight Schrute", "role": "Assistant (to the) Regional Manager" },
+    { "id": "jim", "name": "Jim Halpert", "role": "Sales Representative" },
+    { "id": "pam", "name": "Pam Beesly", "role": "Office Administrator" },
+    { "id": "stanley", "name": "Stanley Hudson", "role": "Sales Representative" }
+  ],
+  "transcript": [
+    {
+      "timestamp": "10:00 AM",
+      "relativeMin": 0,
+      "speaker": "Michael Scott",
+      "text": "Alright everyone, meeting called to order. As Wayne Gretzky once said — and I'm pretty sure I said this first — you miss 100% of the shots you don't take. That's just wisdom. Q4, let's go. Dwight, hit us."
+    },
+    {
+      "timestamp": "10:03 AM",
+      "relativeMin": 3,
+      "speaker": "Dwight Schrute",
+      "text": "Current quarterly sales: $2.1 million against a $2.4 million target. We are 12% below goal. I believe the cause is a global paper-awareness crisis. People have forgotten what paper is for."
+    },
+    {
+      "timestamp": "10:05 AM",
+      "relativeMin": 5,
+      "speaker": "Jim Halpert",
+      "text": "Dwight, the pandemic ended years ago. The issue is competition and pricing, not paper awareness. Stanley, do you want to weigh in?"
+    },
+    {
+      "timestamp": "10:06 AM",
+      "relativeMin": 6,
+      "speaker": "Stanley Hudson",
+      "text": "The government contract in Lackawanna County. That's the main bottleneck. Staples is making moves there."
+    },
+    {
+      "timestamp": "10:12 AM",
+      "relativeMin": 12,
+      "speaker": "Dwight Schrute",
+      "text": "I have a nine-point analysis here. Using my beet farm as a metaphor. If you think of each client as a beet — you need to water them, fertilize them, and sometimes shock them with cold water to make them grow stronger."
+    },
+    {
+      "timestamp": "10:18 AM",
+      "relativeMin": 18,
+      "speaker": "Jim Halpert",
+      "text": "I think we should focus on client retention through relationship building. I'm proposing a client appreciation lunch — top 15 accounts, local restaurant, keeps us front of mind before year end."
+    },
+    {
+      "timestamp": "10:20 AM",
+      "relativeMin": 20,
+      "speaker": "Michael Scott",
+      "text": "I love it. I'm thinking we upgrade that to the Michael Scott Grand Extravaganza Dinner Experience. With a red carpet."
+    },
+    {
+      "timestamp": "10:21 AM",
+      "relativeMin": 21,
+      "speaker": "Dwight Schrute",
+      "text": "I would like to offer my beet farm as a venue. Rustic charm. No distractions. I would personally guarantee security."
+    },
+    {
+      "timestamp": "10:30 AM",
+      "relativeMin": 30,
+      "speaker": "Pam Beesly",
+      "text": "I think Jim's original proposal is best — a modest client appreciation lunch, maybe at Alfredo's Pizza Café. Definitely not Pizza by Alfredo. I want to be very clear on that distinction."
+    },
+    {
+      "timestamp": "10:33 AM",
+      "relativeMin": 33,
+      "speaker": "Michael Scott",
+      "text": "All in favor of Jim's lunch idea — with the understanding that I will be the most impressive person there. Raise hands."
+    },
+    {
+      "timestamp": "10:35 AM",
+      "relativeMin": 35,
+      "speaker": "Michael Scott",
+      "text": "Four in favor, Dwight against because we're not using the beet farm. Motion carries. Client appreciation lunch approved. Pam, you'll handle the invites and catering. Budget: $500. Date: December 22nd. Venue: Alfredo's."
+    },
+    {
+      "timestamp": "10:36 AM",
+      "relativeMin": 36,
+      "speaker": "Pam Beesly",
+      "text": "Got it. I'll handle all the coordination. I'll confirm RSVPs by December 20th."
+    },
+    {
+      "timestamp": "10:40 AM",
+      "relativeMin": 40,
+      "speaker": "Jim Halpert",
+      "text": "While we're on client strategy — I want to revisit the pricing structure. If we can bundle paper with toner at a loyalty discount, we can differentiate from Staples on something they can't easily match."
+    },
+    {
+      "timestamp": "10:44 AM",
+      "relativeMin": 44,
+      "speaker": "Michael Scott",
+      "text": "I like it. Tell me more."
+    },
+    {
+      "timestamp": "10:45 AM",
+      "relativeMin": 45,
+      "speaker": "Jim Halpert",
+      "text": "Clients who commit to a combined paper and toner order over $1,000 per month get a 10% loyalty discount. It rewards existing clients and makes switching to Staples less attractive."
+    },
+    {
+      "timestamp": "10:48 AM",
+      "relativeMin": 48,
+      "speaker": "Stanley Hudson",
+      "text": "Alright, now we're talking. Staples is offering 15% bulk discounts on the Lackawanna County government contract. That's a $340,000 annual account. Dwight has a competitive analysis."
+    },
+    {
+      "timestamp": "10:50 AM",
+      "relativeMin": 50,
+      "speaker": "Dwight Schrute",
+      "text": "My seven-page analysis confirms: Staples is undercutting on volume. Jim's bundle approach creates a stickiness Staples cannot replicate because they do not carry our premium paper grades. I support this proposal."
+    },
+    {
+      "timestamp": "10:55 AM",
+      "relativeMin": 55,
+      "speaker": "Michael Scott",
+      "text": "I'm going to call it. All in favor of the bundle — what are we calling it?"
+    },
+    {
+      "timestamp": "10:56 AM",
+      "relativeMin": 56,
+      "speaker": "Michael Scott",
+      "text": "The Dunder Deal. That's what it's called. The Dunder Deal. Classic. All in favor."
+    },
+    {
+      "timestamp": "10:58 AM",
+      "relativeMin": 58,
+      "speaker": "Michael Scott",
+      "text": "Unanimous. Five in favor. The Dunder Deal is approved — 10% loyalty bundle discount on paper plus toner over $1,000 per month. Effective January 1, 2027. Pam designs the marketing materials, Jim updates the pricing sheet."
+    },
+    {
+      "timestamp": "10:59 AM",
+      "relativeMin": 59,
+      "speaker": "Dwight Schrute",
+      "text": "I am abstaining from the final vote to formally object to the name. I wanted it called The Schrute Guarantee."
+    },
+    {
+      "timestamp": "11:05 AM",
+      "relativeMin": 65,
+      "speaker": "Pam Beesly",
+      "text": "One more item — year-end outreach. I think we should send personalized holiday cards with handwritten notes from each account rep to our top 20 clients. Keep the relationship warm going into January."
+    },
+    {
+      "timestamp": "11:07 AM",
+      "relativeMin": 67,
+      "speaker": "Michael Scott",
+      "text": "I want a full-page photo of myself in every card."
+    },
+    {
+      "timestamp": "11:08 AM",
+      "relativeMin": 68,
+      "speaker": "Pam Beesly",
+      "text": "How about a professional Dunder Mifflin card with a short handwritten note from the client's account manager? Jim can coordinate the calls."
+    },
+    {
+      "timestamp": "11:09 AM",
+      "relativeMin": 69,
+      "speaker": "Jim Halpert",
+      "text": "I'll coordinate the outreach calls for the week of December 21st. Dwight, can you get me the top-20 client list by December 19th?"
+    },
+    {
+      "timestamp": "11:10 AM",
+      "relativeMin": 70,
+      "speaker": "Dwight Schrute",
+      "text": "I will have it ready. I am already running the CRM analysis."
+    },
+    {
+      "timestamp": "11:12 AM",
+      "relativeMin": 72,
+      "speaker": "Stanley Hudson",
+      "text": "Are we done? I have somewhere to be."
+
+    },
+    {
+      "timestamp": "11:15 AM",
+      "relativeMin": 75,
+      "speaker": "Michael Scott",
+      "text": "And that's a wrap! Best sales meeting in Dunder Mifflin history. I'm very proud of all of you. Dismissed."
+    }
+  ],
+  "note": "This is a sample meeting transcript for the RE:JOIN AI prototype. In production, transcripts would be captured live and stored independently of any participant's browser."
+}

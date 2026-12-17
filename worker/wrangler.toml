@@ -1,0 +1,28 @@
+name = "rejoin-ai-worker"
+main = "src/index.js"
+compatibility_date = "2025-01-01"
+
+# ── Workers AI binding ─────────────────────────────────────
+# Access in Worker code as: env.AI.run(model, input)
+# No API key required — authenticated via your Cloudflare account.
+[ai]
+binding = "AI"
+
+# ── Environment variables ──────────────────────────────────
+# These are non-secret defaults. Override sensitive values via
+# `.dev.vars` (local) or the Cloudflare dashboard (production).
+[vars]
+ENVIRONMENT = "development"
+
+# Comma-separated allowed CORS origins, or * to allow all.
+# * is correct for hackathon demos where the tunnel URL changes.
+ALLOWED_ORIGINS = "*"
+
+# Workers AI model to use for all roles.
+# VERIFY AVAILABILITY: npx wrangler ai models list
+# Free-tier confirmed models (as of 2025): @cf/meta/llama-3.1-8b-instruct
+AI_MODEL = "@cf/meta/llama-3.1-8b-instruct"
+
+# ── Production environment overrides ──────────────────────
+[env.production]
+vars = { ENVIRONMENT = "production", ALLOWED_ORIGINS = "*" }

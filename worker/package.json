@@ -1,0 +1,16 @@
+{
+  "name": "rejoin-ai-worker",
+  "version": "2.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "wrangler dev",
+    "deploy": "wrangler deploy",
+    "tail": "wrangler tail",
+    "models": "wrangler ai models list",
+    "test": "node --test test/worker.test.mjs test/aiWorkerService.test.mjs"
+  },
+  "devDependencies": {
+    "wrangler": "^3.95.0"
+  }
+}

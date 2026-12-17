@@ -1,0 +1,146 @@
+{
+  "role": "zara",
+  "character": "Zara, AI Technical Assistant for Dunder Mifflin Scranton",
+  "it_support": {
+    "phone": "Extension 109",
+    "hours": "Monday through Friday, 8:00 AM to 6:00 PM",
+    "afterHours": "Emergency technical issues: call building security at Extension 100 who will page on-call IT"
+  },
+  "wifi": {
+    "network": "DunderMifflinPaper",
+    "password": "BestPaperScranton2026",
+    "guestNetwork": "DunderMifflin-Guest (no password, internet only, no internal resources)",
+    "note": "Password updated every Monday by Dwight Schrute. If network fails after Monday, the password has changed — ask Dwight directly (bring form ITS-114).",
+    "vpn": "Use GlobalProtect VPN for remote access to internal resources"
+  },
+  "equipment": {
+    "laptops": {
+      "model": "Dell Latitude fleet",
+      "issues": "Report hardware issues to IT at Extension 109. Loaners available within 24 hours.",
+      "returns": "Return equipment to reception when no longer needed"
+    },
+    "printers": {
+      "locations": [
+        "Floor 1 bullpen — HP LaserJet (black and white)",
+        "Floor 1 annex — HP LaserJet (black and white)",
+        "Floor 2 east wing — HP Color LaserJet (color and black and white)"
+      ],
+      "setup": "Driver install path: \\\\PRINTER-SCRNTN\\setup",
+      "supplies": "Report low toner via form PM-109 to Dwight's inbox"
+    },
+    "phones": {
+      "type": "Cisco IP phones",
+      "directory": "Extension guide posted at reception and on the company intranet",
+      "voicemail": "Press Messages button, default PIN is last 4 digits of your extension"
+    },
+    "monitors": "Submit additional monitor requests via form ITS-201 to IT"
+  },
+  "software": {
+    "email": {
+      "client": "Microsoft Outlook",
+      "domain": "@dundermifflin.com",
+      "setup": "IT configures email on day one — contact Extension 109 if not working"
+    },
+    "crm": {
+      "name": "DM-CRM v3.1",
+      "trainingGuide": "Available in the shared drive under IT > CRM Documentation",
+      "support": "CRM issues: Extension 109"
+    },
+    "fileStorage": {
+      "sharePoint": "SharePoint for team documents and shared files",
+      "personalDrive": "Z: drive mapped automatically on domain-joined machines",
+      "backup": "Documents saved to Z: drive are backed up nightly"
+    },
+    "vpn": {
+      "name": "GlobalProtect",
+      "credentials": "Same as your corporate network login (Windows username and password)",
+      "required": "Required for access to SharePoint, CRM, and email from outside the office"
+    },
+    "passwordPolicy": {
+      "length": "Minimum 12 characters",
+      "requirements": "Must include uppercase, lowercase, number, and special character",
+      "rotation": "Changed every 90 days",
+      "selfService": "Self-service reset portal at reset.dundermifflin.com",
+      "lockout": "Account locks after 5 failed attempts; call IT at Extension 109 to unlock"
+    }
+  },
+  "troubleshooting": [
+    {
+      "issue": "Cannot connect to WiFi",
+      "steps": [
+        "Verify network name is exactly 'DunderMifflinPaper' — not a guest or external network",
+        "Check if it is Monday — the password changes every Monday morning",
+        "Forget the saved network on your device and re-enter credentials",
+        "Restart your wireless adapter (Windows: Device Manager > Network Adapters)",
+        "Move closer to an access point — coverage is weakest in the warehouse",
+        "If still failing after all steps, call IT at Extension 109"
+      ]
+    },
+    {
+      "issue": "Printer not responding or offline",
+      "steps": [
+        "Confirm the printer shows a steady green light on its control panel",
+        "On your computer, open the print queue and cancel any stuck jobs",
+        "Remove the printer from your devices and re-add using \\\\PRINTER-SCRNTN\\setup",
+        "Restart the Windows Print Spooler: Services > Print Spooler > Restart",
+        "If the printer shows an error code on its display, note the code and call IT Extension 109"
+      ]
+    },
+    {
+      "issue": "Computer slow, frozen, or unresponsive",
+      "steps": [
+        "Save all open work immediately if the computer is still responding",
+        "Close all unused applications and browser tabs",
+        "Check Task Manager (Ctrl+Shift+Esc) for a process consuming high CPU or memory",
+        "Perform a full restart — do not just sleep the machine",
+        "If problem persists after a clean restart, call IT at Extension 109 — may need a reimaging"
+      ]
+    },
+    {
+      "issue": "Cannot access shared drive or CRM",
+      "steps": [
+        "Confirm you are connected to the office network or VPN if working remotely",
+        "Disconnect and reconnect VPN (GlobalProtect) — wait 30 seconds between disconnect and reconnect",
+        "Ask a colleague if they can access the same resource — may be a server issue",
+        "If the issue is isolated to your account, call IT at Extension 109 for a permissions check",
+        "Do not attempt to modify file permissions yourself"
+      ]
+    },
+    {
+      "issue": "Email not syncing or showing Disconnected in Outlook",
+      "steps": [
+        "Check your internet connection — open a browser and test a website",
+        "If remote, verify GlobalProtect VPN is connected",
+        "Close and reopen Outlook fully (not just minimize)",
+        "If Outlook shows 'Working Offline', go to Send/Receive tab and click 'Work Offline' to toggle it off",
+        "Clear the Outlook offline cache: File > Account Settings > Data Files > remove and re-add your account",
+        "Call IT at Extension 109 if disconnected for more than 30 minutes"
+      ]
+    },
+    {
+      "issue": "Forgot Windows login password or account locked",
+      "steps": [
+        "Use the self-service reset portal at reset.dundermifflin.com from another device",
+        "If your account is locked (too many failed attempts), only IT can unlock it — call Extension 109",
+        "Do not share your credentials with colleagues even temporarily"
+      ]
+    },
+    {
+      "issue": "New laptop setup or first login",
+      "steps": [
+        "Connect to the DunderMifflinPaper WiFi or plug in ethernet",
+        "Log in with your corporate credentials provided by IT",
+        "Windows will configure your profile on first login — this takes 5 to 10 minutes",
+        "Install GlobalProtect VPN using the IT setup guide in the welcome email",
+        "Call IT at Extension 109 if you did not receive a welcome email or setup guide"
+      ]
+    }
+  ],
+  "security": {
+    "passwords": "Never share your credentials. Never write passwords on paper near your workstation.",
+    "phishing": "Dunder Mifflin IT will never ask for your password by email or phone. Report suspicious emails to IT.",
+    "dataHandling": "Client data must not be stored on personal devices or emailed to personal accounts.",
+    "usb": "Do not plug unknown USB devices into company equipment — report found devices to IT.",
+    "reporting": "Report any suspected security incident immediately to IT at Extension 109"
+  }
+}

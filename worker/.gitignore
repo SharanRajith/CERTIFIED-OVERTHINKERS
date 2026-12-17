@@ -1,0 +1,5 @@
+node_modules/
+.wrangler/
+
+# Local development secrets — NEVER commit this file
+.dev.vars

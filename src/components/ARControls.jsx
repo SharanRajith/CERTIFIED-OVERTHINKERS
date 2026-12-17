@@ -16,6 +16,7 @@ export default function ARControls({
   scale,
   selected,
   panelOpen = false,
+  activePanel = null,
   onPlace,
   onReset,
   onScale,
@@ -111,9 +112,9 @@ export default function ARControls({
         </section>
       )}
 
-      {placed && joystickRef && !panelOpen && (
+      {placed && joystickRef && (!panelOpen || activePanel === 'rejoin-zone') && (
         <div className="ar-move">
-          {nearInteraction && (
+          {nearInteraction && !panelOpen && (
             <button
               type="button"
               className="ar-near ar-near--btn"

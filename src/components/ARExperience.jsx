@@ -276,6 +276,7 @@ export default function ARExperience({ onExploreOffice }) {
                 scale={scale}
                 selected={selected}
                 panelOpen={Boolean(activePanel)}
+                activePanel={activePanel}
                 onPlace={handlePlace}
                 onReset={handleReset}
                 onScale={handleScale}
@@ -294,7 +295,10 @@ export default function ARExperience({ onExploreOffice }) {
               />
 
               {activePanel && (
-                <div className="ar-panel-host" data-ar-ui>
+                <div
+                  className={`ar-panel-host ${activePanel === 'rejoin-zone' ? 'ar-panel-host--docked' : ''}`}
+                  data-ar-ui
+                >
                   <MemoryWall isOpen={activePanel === 'memory-wall'} onClose={closePanel} />
                   <Receptionist
                     isOpen={activePanel === 'receptionist-desk'}
@@ -305,6 +309,7 @@ export default function ARExperience({ onExploreOffice }) {
                     isOpen={activePanel === 'rejoin-zone'}
                     onClose={closePanel}
                     onReturn={closePanel}
+                    variant="ar"
                   />
                   <ConferenceMeetingPanel
                     isOpen={activePanel === 'conference-room'}

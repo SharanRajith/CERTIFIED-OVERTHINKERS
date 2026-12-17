@@ -1,468 +1,548 @@
 /**
- * RejoinZone.jsx — RE:JOIN AI · Dunder Mifflinverse
+ * RejoinZone.jsx — RE:JOIN AI · AI Meeting Intelligence Dashboard
  *
- * Prop contract (Member 4):
- *   isOpen    {boolean}   — show/hide the panel
- *   onClose   {function}  — called on close / Escape / backdrop click
- *   onReturn  {function}  — optional: called when user clicks "REJOIN THE WORKSPACE"
+ * Prop contract (Desktop & AR):
+ *   isOpen    {boolean}             — show/hide the dashboard
+ *   onClose   {function}            — called on close / Escape / backdrop click
+ *   onReturn  {function}            — optional: called when user clicks "Rejoin Workspace"
+ *   variant   {'desktop' | 'ar'}    — adapts sizing & positioning for WebXR mobile AR
  */
 import { useState, useEffect, useRef, useCallback } from "react";
+import {
+  Sparkles,
+  X,
+  Calendar,
+  Clock,
+  CheckCircle2,
+  CircleDot,
+  AlertTriangle,
+  ListChecks,
+  GitCommitHorizontal,
+  MessageSquare,
+  Send,
+  FileText,
+  ArrowRight,
+  ChevronDown,
+  ChevronUp,
+  RotateCcw,
+  Lock,
+  UserCheck,
+} from "lucide-react";
 import { MEETING, PARTICIPANT_MAP } from "../data/meetingData.js";
 import {
-  MISSED_EVENTS, JIM_TASKS, JIM_SCENARIO, JIM,
-  MISSED_SUMMARY, MISSED_TOPICS, MISSED_TRANSCRIPT,
-  askAI, SUGGESTED_QUESTIONS,
+  MISSED_EVENTS,
+  JIM_TASKS,
+  JIM_SCENARIO,
+  MISSED_SUMMARY,
+  MISSED_TOPICS,
+  MISSED_TRANSCRIPT,
+  askAI,
+  SUGGESTED_QUESTIONS,
 } from "../data/rejoinData.js";
 import { queryWorkersAI } from "../services/workersAiClient.js";
 import "./RejoinZone.css";
 
-/* ─── Config ─────────────────────────────────────────── */
-const TYPE_COLOR = {
-  start:      "#64748b",
-  end:        "#64748b",
-  discussion: "#00d4ff",
-  decision:   "#a855f7",
-  task:       "#00ff9d",
+const STATUS_LABEL = {
+  pending: "Pending",
+  "in-progress": "In Progress",
+  completed: "Completed",
 };
 
-const TYPE_ICON = {
-  start:      "▶",
-  end:        "■",
-  discussion: "◉",
-  decision:   "⚡",
-  task:       "✓",
+const TYPE_LABEL = {
+  start: "Start",
+  end: "Adjourned",
+  discussion: "Discussion",
+  decision: "Decision",
+  task: "Task",
 };
 
-const STATUS_COLOR = {
-  pending:       "#ffb800",
-  "in-progress": "#00d4ff",
-  completed:     "#00ff9d",
-};
+const MISSED_DURATION =
+  typeof MEETING?.duration === "number" && typeof JIM_SCENARIO?.disconnectedMin === "number"
+    ? Math.max(0, MEETING.duration - JIM_SCENARIO.disconnectedMin)
+    : null;
 
-const PRIORITY_COLOR = {
-  high:   "#ff6b6b",
-  medium: "#ffb800",
-  low:    "#64748b",
-};
-
-const MISSED_DURATION = MEETING.duration - JIM_SCENARIO.disconnectedMin;
-
-/* ─── StatCard ───────────────────────────────────────── */
-function StatCard({ value, label, color }) {
-  return (
-    <div className="rz-stat" style={{ "--sc": color }}>
-      <span className="rz-stat__val">{value}</span>
-      <span className="rz-stat__label">{label}</span>
-    </div>
-  );
+function formatMeetingStatus(rawStatus) {
+  if (!rawStatus) return "Catch-Up Ready";
+  if (rawStatus === "completed") return "Completed · Reconnected";
+  if (rawStatus === "live") return "Live · Reconnected";
+  return rawStatus.charAt(0).toUpperCase() + rawStatus.slice(1);
 }
 
-/* ─── SpeedToggle ────────────────────────────────────── */
-function SpeedToggle({ value, onChange }) {
-  return (
-    <div className="rz-speed">
-      <span className="rz-speed__label">Catch-up mode</span>
-      <div className="rz-speed__group">
-        {["brief", "detailed"].map((m) => (
-          <button
-            key={m}
-            className={`rz-speed__btn${value === m ? " rz-speed__btn--active" : ""}`}
-            onClick={() => onChange(m)}
-            type="button"
-            aria-pressed={value === m}
-          >
-            {m.charAt(0).toUpperCase() + m.slice(1)}
-          </button>
-        ))}
-      </div>
-    </div>
-  );
-}
-
-/* ─── SummaryTab ─────────────────────────────────────── */
-function SummaryTab({ speed }) {
-  const text = speed === "brief" ? MISSED_SUMMARY.brief : MISSED_SUMMARY.detailed;
+/* ─── Summary Card ───────────────────────────────────── */
+function SummarySection({ speed, onSpeedChange }) {
+  const summaryText =
+    speed === "brief" ? MISSED_SUMMARY?.brief : MISSED_SUMMARY?.detailed;
+  const keyPoints = Array.isArray(MISSED_SUMMARY?.keyPoints)
+    ? MISSED_SUMMARY.keyPoints
+    : [];
+  const topics = Array.isArray(MISSED_TOPICS) ? MISSED_TOPICS : [];
 
   return (
-    <div className="rz-summary" key={speed}>
-      <p className="rz-summary__text">{text}</p>
-
-      <div className="rz-summary__section">
-        <h4 className="rz-sh">Key Takeaways From Your Absence</h4>
-        <ul className="rz-summary__list">
-          {MISSED_SUMMARY.keyPoints.map((pt, i) => (
-            <li key={i} className="rz-summary__point">
-              <span className="rz-summary__bullet" aria-hidden="true">◈</span>
-              {pt}
-            </li>
-          ))}
-        </ul>
-      </div>
-
-      <div className="rz-summary__section">
-        <h4 className="rz-sh">Topics Covered While You Were Away</h4>
-        <div className="rz-topic-pills">
-          {MISSED_TOPICS.map((t) => (
-            <span key={t.id} className="rz-topic-pill">
-              <strong>{t.tag}:</strong> {t.title}
-            </span>
-          ))}
+    <section className="rz-card rz-summary-card" aria-label="AI Meeting Summary">
+      <div className="rz-card__head">
+        <div className="rz-section-label">
+          <Sparkles size={14} aria-hidden="true" />
+          <span>AI SUMMARY</span>
         </div>
-      </div>
-
-      <div className="rz-summary__section">
-        <h4 className="rz-sh">Still In The Room When You Left</h4>
-        <div className="rz-summary__people">
-          {MEETING.participants.map((p) => (
-            <span
-              key={p.id}
-              className={`rz-person${p.id === "jim" ? " rz-person--you" : ""}`}
-              style={{ "--pc": p.color }}
-            >
-              <span className="rz-person__av">{p.avatar}</span>
-              <span className="rz-person__name">
-                {p.id === "jim" ? `${p.name} (You)` : p.name}
-              </span>
-              <span className="rz-person__role">{p.role}</span>
-            </span>
-          ))}
-        </div>
-      </div>
-    </div>
-  );
-}
-
-/* ─── TimelineTab (missed events only) ──────────────── */
-function TimelineTab() {
-  const [expandedId, setExpanded] = useState(null);
-
-  return (
-    <div className="rz-timeline">
-      {MISSED_EVENTS.map((entry, i) => {
-        const color   = TYPE_COLOR[entry.type] ?? "#64748b";
-        const icon    = TYPE_ICON[entry.type]  ?? "◉";
-        const speaker = PARTICIPANT_MAP[entry.speaker];
-        const isLast  = i === MISSED_EVENTS.length - 1;
-        const isOpen  = expandedId === entry.id;
-
-        return (
-          <div
-            key={entry.id}
-            className={`rz-tl-item rz-tl-item--${entry.type}`}
-            style={{ "--tc": color }}
-          >
-            <div className="rz-tl-connector">
-              <span className="rz-tl-icon">{icon}</span>
-              {!isLast && <span className="rz-tl-line" />}
-            </div>
-
+        <div className="rz-segmented" role="group" aria-label="Summary detail level">
+          {["brief", "detailed"].map((mode) => (
             <button
-              className={`rz-tl-content${isOpen ? " rz-tl-content--open" : ""}`}
-              onClick={() => setExpanded((id) => (id === entry.id ? null : entry.id))}
+              key={mode}
               type="button"
-              aria-expanded={isOpen}
+              className={`rz-segmented__btn${speed === mode ? " is-active" : ""}`}
+              onClick={() => onSpeedChange(mode)}
+              aria-pressed={speed === mode}
             >
-              <div className="rz-tl-row">
-                <span className="rz-tl-time">{entry.timestamp}</span>
-                <span className="rz-tl-title">{entry.title}</span>
-                <span className="rz-tl-chevron" aria-hidden="true">
-                  {isOpen ? "▲" : "▼"}
-                </span>
-              </div>
-              <p className="rz-tl-summary">{entry.summary}</p>
-              {isOpen && entry.details && (
-                <p className="rz-tl-details">{entry.details}</p>
-              )}
-              {speaker && (
-                <span className="rz-tl-speaker" style={{ color: speaker.color }}>
-                  {speaker.avatar} {speaker.name}
-                </span>
-              )}
+              {mode === "brief" ? "Brief" : "Detailed"}
             </button>
+          ))}
+        </div>
+      </div>
+
+      {summaryText ? (
+        <p className="rz-summary-copy">{summaryText}</p>
+      ) : (
+        <p className="rz-empty">No meeting summary is available yet.</p>
+      )}
+
+      {(JIM_SCENARIO?.disconnectedAt || JIM_SCENARIO?.reason) && (
+        <div className="rz-context-box">
+          <div className="rz-context-box__head">
+            <AlertTriangle size={14} aria-hidden="true" />
+            <span>Important Context</span>
           </div>
-        );
-      })}
-    </div>
+          <p className="rz-context-box__text">
+            {JIM_SCENARIO.disconnectedAt ? `Missed from ${JIM_SCENARIO.disconnectedAt}` : "Catch-up interval"}
+            {JIM_SCENARIO.reason ? ` · ${JIM_SCENARIO.reason}` : ""}
+          </p>
+        </div>
+      )}
+
+      {keyPoints.length > 0 && (
+        <div className="rz-subsection">
+          <h3 className="rz-subhead">Key Discussion Highlights</h3>
+          <ul className="rz-highlights">
+            {keyPoints.map((pt, idx) => (
+              <li key={idx} className="rz-highlights__item">
+                <span className="rz-highlights__dot" aria-hidden="true" />
+                <span>{pt}</span>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+
+      {topics.length > 0 && (
+        <div className="rz-subsection">
+          <h3 className="rz-subhead">Topics Covered</h3>
+          <div className="rz-topic-grid">
+            {topics.map((topic) => (
+              <div key={topic.id} className="rz-topic-chip">
+                <span className="rz-topic-chip__tag">{topic.tag}</span>
+                <span className="rz-topic-chip__title">{topic.title}</span>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+    </section>
   );
 }
 
-/* ─── DecisionsTab (missed decisions only) ──────────── */
-function DecisionsTab() {
-  const [openId, setOpen] = useState(null);
+/* ─── Key Decisions Section ──────────────────────────── */
+function DecisionsSection() {
   const decisions = MISSED_EVENTS.filter((e) => e.type === "decision");
 
-  if (decisions.length === 0) {
-    return <p className="rz-empty">No decisions were recorded after you disconnected.</p>;
-  }
-
   return (
-    <div className="rz-decisions">
-      {decisions.map((d) => {
-        const isOpen = openId === d.id;
-        return (
-          <div key={d.id} className={`rz-decision${isOpen ? " rz-decision--open" : ""}`}>
-            <button
-              className="rz-decision__header"
-              onClick={() => setOpen((id) => (id === d.id ? null : d.id))}
-              type="button"
-              aria-expanded={isOpen}
-            >
-              <span className="rz-decision__icon" aria-hidden="true">⚡</span>
-              <div className="rz-decision__info">
-                <span className="rz-decision__title">{d.title}</span>
-                <span className="rz-decision__time">{d.timestamp}</span>
-              </div>
-              <span className="rz-decision__badge">{d.decision?.outcome ?? "Approved"}</span>
-              <span className="rz-decision__chevron" aria-hidden="true">
-                {isOpen ? "▲" : "▼"}
-              </span>
-            </button>
-
-            {isOpen && (
-              <div className="rz-decision__body">
-                <p className="rz-decision__summary">{d.summary}</p>
-
-                {d.decision && (
-                  <dl className="rz-decision__dl">
-                    {d.decision.votes && (
-                      <><dt>Vote</dt><dd>{d.decision.votes.for}–{d.decision.votes.against}</dd></>
-                    )}
-                    {d.decision.budget && (
-                      <><dt>Budget</dt><dd>{d.decision.budget}</dd></>
-                    )}
-                    {d.decision.name && (
-                      <><dt>Name</dt><dd>"{d.decision.name}"</dd></>
-                    )}
-                    {d.decision.discount && (
-                      <><dt>Discount</dt><dd>{d.decision.discount}</dd></>
-                    )}
-                    {d.decision.minOrder && (
-                      <><dt>Min Order</dt><dd>{d.decision.minOrder}</dd></>
-                    )}
-                    {d.decision.effectiveDate && (
-                      <><dt>Effective</dt><dd>{d.decision.effectiveDate}</dd></>
-                    )}
-                    {d.decision.deadline && (
-                      <><dt>Date</dt><dd>{d.decision.deadline}</dd></>
-                    )}
-                  </dl>
-                )}
-
-                {d.contributors?.length > 0 && (
-                  <div className="rz-decision__who">
-                    {d.contributors.map((id) => {
-                      const p = PARTICIPANT_MAP[id];
-                      if (!p) return null;
-                      return (
-                        <span key={id} className="rz-who-chip" style={{ "--pc": p.color }}>
-                          {p.avatar} {p.name}
-                        </span>
-                      );
-                    })}
-                  </div>
-                )}
-              </div>
-            )}
-          </div>
-        );
-      })}
-    </div>
-  );
-}
-
-/* ─── TasksTab (Jim's tasks only) ───────────────────── */
-function TasksTab() {
-  return (
-    <div className="rz-tasks">
-      {JIM_TASKS.map((task) => {
-        const owner     = PARTICIPANT_MAP[task.owner];
-        const statusC   = STATUS_COLOR[task.status]      ?? "#ffb800";
-        const priorityC = PRIORITY_COLOR[task.priority]  ?? "#ffb800";
-
-        return (
-          <div key={task.id} className="rz-task" style={{ "--tc": statusC }}>
-            <div className="rz-task__bar" />
-            <div className="rz-task__body">
-              <div className="rz-task__header">
-                <span className="rz-task__title">{task.title}</span>
-                <span className="rz-task__priority" style={{ color: priorityC }}>
-                  {task.priority}
-                </span>
-              </div>
-              <p className="rz-task__desc">{task.description}</p>
-              <div className="rz-task__meta">
-                {owner && (
-                  <span className="rz-task__owner" style={{ "--pc": owner.color }}>
-                    <span className="rz-task__owner-av">{owner.avatar}</span>
-                    {owner.name}
-                  </span>
-                )}
-                <span className="rz-task__status" style={{ color: statusC }}>
-                  {task.status.replace("-", " ")}
-                </span>
-                <span className="rz-task__due">Due {task.dueDate}</span>
-              </div>
-            </div>
-          </div>
-        );
-      })}
-    </div>
-  );
-}
-
-/* ─── TopicsTab ─────────────────────────────────────── */
-function TopicsTab() {
-  return (
-    <div className="rz-topics">
-      {MISSED_TOPICS.map((topic) => {
-        const speaker = PARTICIPANT_MAP[topic.lead];
-        return (
-          <article key={topic.id} className="rz-topic-card">
-            <div className="rz-topic-card__top">
-              <span className="rz-topic-card__tag">{topic.tag}</span>
-              <span className="rz-topic-card__time">{topic.timeRange}</span>
-            </div>
-            <h4 className="rz-topic-card__title">{topic.title}</h4>
-            <p className="rz-topic-card__desc">{topic.takeaway}</p>
-            {speaker && (
-              <span className="rz-tl-speaker" style={{ color: speaker.color }}>
-                {speaker.avatar} Led by {speaker.name}
-              </span>
-            )}
-          </article>
-        );
-      })}
-    </div>
-  );
-}
-
-/* ─── TranscriptTab (sample transcript support) ───────── */
-function TranscriptTab() {
-  const [filter, setFilter] = useState("");
-  const lines = MISSED_TRANSCRIPT.filter(
-    (item) =>
-      !filter.trim() ||
-      item.speaker.toLowerCase().includes(filter.toLowerCase()) ||
-      item.line.toLowerCase().includes(filter.toLowerCase())
-  );
-
-  return (
-    <div className="rz-transcript">
-      <div className="rz-transcript__bar">
-        <span className="rz-transcript__meta">
-          Sample Transcript · 10:48 AM – 11:15 AM ({MISSED_TRANSCRIPT.length} excerpts)
-        </span>
-        <input
-          type="search"
-          className="rz-transcript__search"
-          placeholder="Filter transcript by speaker or keyword…"
-          value={filter}
-          onChange={(e) => setFilter(e.target.value)}
-          aria-label="Filter sample transcript"
-        />
+    <section className="rz-section" aria-label="Key Decisions">
+      <div className="rz-section__head">
+        <div className="rz-section-label">
+          <CheckCircle2 size={14} aria-hidden="true" />
+          <span>KEY DECISIONS</span>
+        </div>
+        <span className="rz-count-pill">{decisions.length}</span>
       </div>
-      {lines.length === 0 ? (
-        <p className="rz-empty">No transcript lines match "{filter}".</p>
+
+      {decisions.length === 0 ? (
+        <div className="rz-empty-card">No decisions were recorded during the missed window.</div>
       ) : (
-        <div className="rz-transcript__list">
-          {lines.map((entry) => {
-            const p = PARTICIPANT_MAP[entry.speakerId];
+        <div className="rz-card-list">
+          {decisions.map((decision, idx) => {
+            const owner = decision.speaker ? PARTICIPANT_MAP[decision.speaker] : null;
+            const contributors = (decision.contributors || [])
+              .map((id) => PARTICIPANT_MAP[id])
+              .filter(Boolean);
+            const responsible = owner
+              ? owner.name
+              : contributors.length > 0
+                ? contributors.map((p) => p.name).join(", ")
+                : null;
+
             return (
-              <div key={entry.id} className="rz-transcript__row">
-                <span className="rz-transcript__time">{entry.time}</span>
-                <span
-                  className="rz-transcript__speaker"
-                  style={{ color: p?.color || "#00d4ff" }}
+              <article key={decision.id} className="rz-decision-card">
+                <div className="rz-decision-card__top">
+                  <span className="rz-num-badge">
+                    {String(idx + 1).padStart(2, "0")}
+                  </span>
+                  <div className="rz-decision-card__heading">
+                    <h4 className="rz-decision-card__title">{decision.title}</h4>
+                    {decision.timestamp && (
+                      <span className="rz-decision-card__time">{decision.timestamp}</span>
+                    )}
+                  </div>
+                  <span className="rz-outcome-badge">
+                    {decision.decision?.outcome || "Approved"}
+                  </span>
+                </div>
+
+                <p className="rz-decision-card__desc">{decision.summary}</p>
+
+                <div className="rz-decision-card__meta">
+                  {responsible && (
+                    <span className="rz-meta-chip">
+                      <UserCheck size={12} aria-hidden="true" />
+                      <span>Lead: {responsible}</span>
+                    </span>
+                  )}
+                  {decision.decision?.discount && (
+                    <span className="rz-meta-chip">Terms: {decision.decision.discount} off</span>
+                  )}
+                  {decision.decision?.effectiveDate && (
+                    <span className="rz-meta-chip">Effective {decision.decision.effectiveDate}</span>
+                  )}
+                  {decision.decision?.budget && (
+                    <span className="rz-meta-chip">Budget {decision.decision.budget}</span>
+                  )}
+                </div>
+              </article>
+            );
+          })}
+        </div>
+      )}
+    </section>
+  );
+}
+
+/* ─── Action Items Section ───────────────────────────── */
+function ActionItemsSection() {
+  const [scope, setScope] = useState("all"); // 'all' | 'mine'
+  const allTasks = Array.isArray(MEETING?.tasks) ? MEETING.tasks : [];
+  const tasks = scope === "mine" ? JIM_TASKS : allTasks;
+
+  return (
+    <section className="rz-section" aria-label="Action Items">
+      <div className="rz-section__head">
+        <div className="rz-section-label">
+          <ListChecks size={14} aria-hidden="true" />
+          <span>ACTION ITEMS</span>
+        </div>
+        <div className="rz-segmented" role="group" aria-label="Filter action items">
+          <button
+            type="button"
+            className={`rz-segmented__btn${scope === "all" ? " is-active" : ""}`}
+            onClick={() => setScope("all")}
+            aria-pressed={scope === "all"}
+          >
+            All ({allTasks.length})
+          </button>
+          <button
+            type="button"
+            className={`rz-segmented__btn${scope === "mine" ? " is-active" : ""}`}
+            onClick={() => setScope("mine")}
+            aria-pressed={scope === "mine"}
+          >
+            Yours ({JIM_TASKS.length})
+          </button>
+        </div>
+      </div>
+
+      {tasks.length === 0 ? (
+        <div className="rz-empty-card">No action items match this view.</div>
+      ) : (
+        <div className="rz-card-list">
+          {tasks.map((task) => {
+            const owner = task.owner ? PARTICIPANT_MAP[task.owner] : null;
+            const statusKey = task.status && STATUS_LABEL[task.status] ? task.status : null;
+
+            return (
+              <article key={task.id} className="rz-action-card">
+                <div className="rz-action-card__top">
+                  <h4 className="rz-action-card__title">{task.title}</h4>
+                  {statusKey && (
+                    <span className={`rz-status-badge rz-status-badge--${statusKey}`}>
+                      {STATUS_LABEL[statusKey]}
+                    </span>
+                  )}
+                </div>
+
+                {task.description && (
+                  <p className="rz-action-card__desc">{task.description}</p>
+                )}
+
+                <div className="rz-action-card__meta">
+                  {owner && (
+                    <span className="rz-meta-chip">
+                      <span className="rz-avatar-dot" style={{ background: owner.color }}>
+                        {owner.avatar}
+                      </span>
+                      <span>
+                        {owner.name}
+                        {task.owner === JIM_SCENARIO.participantId ? " (You)" : ""}
+                      </span>
+                    </span>
+                  )}
+                  {task.dueDate && (
+                    <span className="rz-meta-chip">
+                      <Calendar size={12} aria-hidden="true" />
+                      <span>Due {task.dueDate}</span>
+                    </span>
+                  )}
+                </div>
+              </article>
+            );
+          })}
+        </div>
+      )}
+    </section>
+  );
+}
+
+/* ─── Meeting Timeline Section ───────────────────────── */
+function TimelineSection() {
+  const [showFull, setShowFull] = useState(false);
+  const [expandedId, setExpandedId] = useState(null);
+  const events = showFull ? MEETING?.timeline || [] : MISSED_EVENTS;
+
+  return (
+    <section className="rz-section" aria-label="Meeting Timeline">
+      <div className="rz-section__head">
+        <div className="rz-section-label">
+          <GitCommitHorizontal size={14} aria-hidden="true" />
+          <span>MEETING TIMELINE</span>
+        </div>
+        <div className="rz-segmented" role="group" aria-label="Timeline scope">
+          <button
+            type="button"
+            className={`rz-segmented__btn${!showFull ? " is-active" : ""}`}
+            onClick={() => setShowFull(false)}
+            aria-pressed={!showFull}
+          >
+            Missed ({MISSED_EVENTS.length})
+          </button>
+          <button
+            type="button"
+            className={`rz-segmented__btn${showFull ? " is-active" : ""}`}
+            onClick={() => setShowFull(true)}
+            aria-pressed={showFull}
+          >
+            Full ({MEETING?.timeline?.length || 0})
+          </button>
+        </div>
+      </div>
+
+      {events.length === 0 ? (
+        <div className="rz-empty-card">No discussion timeline points recorded.</div>
+      ) : (
+        <div className="rz-timeline-list">
+          {events.map((entry, idx) => {
+            const speaker = entry.speaker ? PARTICIPANT_MAP[entry.speaker] : null;
+            const isLast = idx === events.length - 1;
+            const isExpanded = expandedId === entry.id;
+
+            return (
+              <div key={entry.id} className={`rz-tl-node rz-tl-node--${entry.type}`}>
+                <div className="rz-tl-rail" aria-hidden="true">
+                  <span className="rz-tl-marker" />
+                  {!isLast && <span className="rz-tl-stem" />}
+                </div>
+
+                <button
+                  type="button"
+                  className="rz-tl-card"
+                  onClick={() => setExpandedId((cur) => (cur === entry.id ? null : entry.id))}
+                  aria-expanded={isExpanded}
                 >
-                  {entry.speaker}:
-                </span>
-                <span className="rz-transcript__line">“{entry.line}”</span>
+                  <div className="rz-tl-card__top">
+                    <div className="rz-tl-card__badges">
+                      {entry.timestamp && (
+                        <span className="rz-tl-time">{entry.timestamp}</span>
+                      )}
+                      <span className="rz-tl-type">
+                        {TYPE_LABEL[entry.type] || entry.type}
+                      </span>
+                    </div>
+                    {entry.details && (
+                      <span className="rz-tl-toggle" aria-hidden="true">
+                        {isExpanded ? <ChevronUp size={15} /> : <ChevronDown size={15} />}
+                      </span>
+                    )}
+                  </div>
+
+                  <h4 className="rz-tl-card__title">{entry.title}</h4>
+                  <p className="rz-tl-card__summary">{entry.summary}</p>
+
+                  {isExpanded && entry.details && (
+                    <p className="rz-tl-card__details">{entry.details}</p>
+                  )}
+
+                  {speaker && (
+                    <span className="rz-tl-speaker">
+                      <span className="rz-avatar-dot" style={{ background: speaker.color }}>
+                        {speaker.avatar}
+                      </span>
+                      {speaker.name}
+                    </span>
+                  )}
+                </button>
               </div>
             );
           })}
         </div>
       )}
-    </div>
+    </section>
   );
 }
 
-/* ─── Ask AI section (Private AI question box) ─────────── */
+/* ─── Transcript Section ─────────────────────────────── */
+function TranscriptSection() {
+  const [filter, setFilter] = useState("");
+  const excerpts = Array.isArray(MISSED_TRANSCRIPT) ? MISSED_TRANSCRIPT : [];
+  const lines = excerpts.filter(
+    (item) =>
+      !filter.trim() ||
+      item.speaker.toLowerCase().includes(filter.toLowerCase()) ||
+      item.line.toLowerCase().includes(filter.toLowerCase()),
+  );
+
+  return (
+    <section className="rz-section" aria-label="Meeting Transcript">
+      <div className="rz-section__head">
+        <div className="rz-section-label">
+          <FileText size={14} aria-hidden="true" />
+          <span>MEETING TRANSCRIPT</span>
+        </div>
+        <span className="rz-count-pill">{lines.length}</span>
+      </div>
+
+      <input
+        type="search"
+        className="rz-search-input"
+        placeholder="Filter transcript by speaker or keyword…"
+        value={filter}
+        onChange={(e) => setFilter(e.target.value)}
+        aria-label="Filter meeting transcript"
+      />
+
+      {lines.length === 0 ? (
+        <div className="rz-empty-card">
+          {excerpts.length === 0
+            ? "No transcript excerpts available."
+            : `No transcript lines match "${filter}".`}
+        </div>
+      ) : (
+        <div className="rz-transcript-list">
+          {lines.map((entry) => {
+            const p = PARTICIPANT_MAP[entry.speakerId];
+            return (
+              <div key={entry.id} className="rz-transcript-item">
+                <div className="rz-transcript-item__head">
+                  <span className="rz-transcript-item__speaker" style={{ color: p?.color || "#2dd4bf" }}>
+                    {entry.speaker}
+                  </span>
+                  {entry.time && <span className="rz-transcript-item__time">{entry.time}</span>}
+                </div>
+                <p className="rz-transcript-item__line">“{entry.line}”</p>
+              </div>
+            );
+          })}
+        </div>
+      )}
+    </section>
+  );
+}
+
+/* ─── Private Ask AI Section ─────────────────────────── */
 function AskAISection() {
   const [messages, setMessages] = useState([]);
-  const [input, setInput]       = useState("");
-  const [typing, setTyping]     = useState(false);
-  const [error, setError]       = useState("");
+  const [input, setInput] = useState("");
+  const [typing, setTyping] = useState(false);
+  const [error, setError] = useState("");
   const [lastQuery, setLastQuery] = useState("");
-  const bottomRef               = useRef(null);
+  const bottomRef = useRef(null);
 
   useEffect(() => {
     bottomRef.current?.scrollIntoView({ behavior: "smooth" });
   }, [messages, typing]);
 
-  const send = useCallback(async (query, { skipUser = false } = {}) => {
-    const q = query.trim();
-    if (!q) {
-      setError("Please enter a private AI question before sending.");
-      return;
-    }
-    setError("");
-    setLastQuery("");
-    if (!skipUser) {
-      setInput("");
-      setMessages((prev) => [...prev, { id: Date.now(), role: "user", text: q }]);
-    }
-    setTyping(true);
-    try {
-      if (q.toLowerCase() === "/error" || q.toLowerCase().includes("simulate error")) {
-        throw new Error("Private RE:JOIN AI failed to respond. Please retry.");
+  const send = useCallback(
+    async (query, { skipUser = false } = {}) => {
+      const q = query.trim();
+      if (!q) {
+        setError("Please enter a private AI question before sending.");
+        return;
       }
-      let answer;
+      setError("");
+      setLastQuery("");
+      if (!skipUser) {
+        setInput("");
+        setMessages((prev) => [...prev, { id: Date.now(), role: "user", text: q }]);
+      }
+      setTyping(true);
       try {
-        const aiResult = await queryWorkersAI({
-          stationId: "rejoin-zone",
-          query: q,
-          history: messages.map((m) => ({
-            role: m.role === "ai" ? "assistant" : m.role,
-            text: m.text,
-          })),
-        });
-        answer = aiResult.answer;
-      } catch {
-        answer = askAI(q).answer;
+        if (q.toLowerCase() === "/error" || q.toLowerCase().includes("simulate error")) {
+          throw new Error("Private RE:JOIN AI failed to respond. Please retry.");
+        }
+        let answer;
+        try {
+          const aiResult = await queryWorkersAI({
+            stationId: "rejoin-zone",
+            query: q,
+            history: messages.map((m) => ({
+              role: m.role === "ai" ? "assistant" : m.role,
+              text: m.text,
+            })),
+          });
+          answer = aiResult.answer;
+        } catch {
+          answer = askAI(q).answer;
+        }
+        setMessages((prev) => [...prev, { id: Date.now() + 1, role: "ai", text: answer }]);
+      } catch (err) {
+        setLastQuery(q);
+        setError(err?.message || "Unable to fetch private catch-up answer.");
+      } finally {
+        setTyping(false);
       }
-      setMessages((prev) => [
-        ...prev,
-        { id: Date.now() + 1, role: "ai", text: answer },
-      ]);
-    } catch (err) {
-      setLastQuery(q);
-      setError(err?.message || "Unable to fetch private catch-up answer.");
-    } finally {
-      setTyping(false);
-    }
-  }, [messages]);
+    },
+    [messages],
+  );
 
   return (
-    <section className="rz-ask" aria-label="Private AI question box">
-      <div className="rz-ask__header">
-        <span className="rz-ask__icon" aria-hidden="true">◈</span>
-        <span className="rz-ask__title">Private AI Question Box · Ask About What You Missed</span>
-        <span className="rz-ask__private">Private to you</span>
+    <section className="rz-card rz-ask-card" aria-label="Private AI Assistant">
+      <div className="rz-card__head">
+        <div className="rz-section-label">
+          <MessageSquare size={14} aria-hidden="true" />
+          <span>ASK RE:JOIN AI</span>
+        </div>
+        <span className="rz-private-pill">
+          <Lock size={11} aria-hidden="true" />
+          <span>Private</span>
+        </span>
       </div>
 
       {messages.length > 0 && (
-        <div className="rz-ask__msgs" role="log" aria-live="polite">
+        <div className="rz-chat-log" role="log" aria-live="polite">
           {messages.map((m) => (
-            <div key={m.id} className={`rz-ask-msg rz-ask-msg--${m.role}`}>
-              <p className="rz-ask-bubble">{m.text}</p>
+            <div key={m.id} className={`rz-chat-msg rz-chat-msg--${m.role}`}>
+              <p className="rz-chat-bubble">{m.text}</p>
             </div>
           ))}
           {typing && (
-            <div className="rz-ask-msg rz-ask-msg--ai">
-              <div className="rz-ask-typing">
-                <span className="rz-dot" />
-                <span className="rz-dot" />
-                <span className="rz-dot" />
+            <div className="rz-chat-msg rz-chat-msg--ai" aria-label="AI is typing">
+              <div className="rz-typing">
+                <span className="rz-typing__dot" />
+                <span className="rz-typing__dot" />
+                <span className="rz-typing__dot" />
               </div>
             </div>
           )}
@@ -470,12 +550,13 @@ function AskAISection() {
         </div>
       )}
 
-      <div className="rz-ask__suggs">
+      <div className="rz-prompt-chips">
         {SUGGESTED_QUESTIONS.map((q) => (
           <button
             key={q}
-            className="rz-ask-chip"
             type="button"
+            className="rz-prompt-chip"
+            disabled={typing}
             onClick={() => send(q)}
           >
             {q}
@@ -484,28 +565,32 @@ function AskAISection() {
       </div>
 
       {error && (
-        <div className="rz-ask__error" role="alert">
+        <div className="rz-error-banner" role="alert">
           <span>{error}</span>
           {lastQuery && (
             <button
               type="button"
-              className="rz-ask__retry"
+              className="rz-retry-btn"
               onClick={() => send(lastQuery, { skipUser: true })}
             >
-              Retry
+              <RotateCcw size={12} aria-hidden="true" />
+              <span>Retry</span>
             </button>
           )}
         </div>
       )}
 
       <form
-        className="rz-ask__form"
-        onSubmit={(e) => { e.preventDefault(); send(input); }}
+        className="rz-ask-form"
+        onSubmit={(e) => {
+          e.preventDefault();
+          send(input);
+        }}
       >
         <input
-          className="rz-ask__input"
+          className="rz-ask-input"
           type="text"
-          placeholder="Ask privately about what happened while you were away…"
+          placeholder="Ask about missed decisions, tasks, or context…"
           value={input}
           onChange={(e) => {
             setInput(e.target.value);
@@ -517,12 +602,12 @@ function AskAISection() {
           maxLength={300}
         />
         <button
-          className="rz-ask__send"
+          className="rz-send-btn"
           type="submit"
           disabled={typing}
           aria-label="Send question"
         >
-          ➤
+          <Send size={16} aria-hidden="true" />
         </button>
       </form>
     </section>
@@ -530,121 +615,147 @@ function AskAISection() {
 }
 
 /* ═══════════════════════════════════════════════════════
-   Main RejoinZone component
+   Main RejoinZone Component
    ═══════════════════════════════════════════════════════ */
-export default function RejoinZone({ isOpen, onClose, onReturn }) {
+export default function RejoinZone({ isOpen, onClose, onReturn, variant = "desktop" }) {
   const [speed, setSpeed] = useState("brief");
-  const [tab, setTab]     = useState("summary");
+  const [section, setSection] = useState("all"); // 'all' | 'summary' | 'decisions' | 'actions' | 'timeline' | 'transcript' | 'ask'
 
   useEffect(() => {
-    if (!isOpen) return;
-    const handler = (e) => { if (e.key === "Escape") onClose(); };
+    if (!isOpen) return undefined;
+    const handler = (e) => {
+      if (e.key === "Escape") onClose?.();
+    };
     window.addEventListener("keydown", handler);
     return () => window.removeEventListener("keydown", handler);
   }, [isOpen, onClose]);
 
-  const missedDecisions   = MISSED_EVENTS.filter((e) => e.type === "decision").length;
-  const missedDiscussions = MISSED_EVENTS.filter((e) => e.type === "discussion").length;
-
   if (!isOpen) return null;
+
+  const isAR = variant === "ar";
+  const missedDecisionsCount = MISSED_EVENTS.filter((e) => e.type === "decision").length;
 
   return (
     <div
-      className="rz-overlay"
+      className={`rz-overlay${isAR ? " rz-overlay--ar" : ""}`}
       role="dialog"
       aria-modal="true"
-      aria-label="RE:JOIN Zone"
-      onClick={(e) => { if (e.target === e.currentTarget) onClose(); }}
+      aria-label="RE:JOIN AI Meeting Intelligence"
+      data-panel-id="rejoin-zone"
+      onClick={(e) => {
+        if (e.target === e.currentTarget) onClose?.();
+      }}
     >
-      <div className="rz-panel">
-
+      <div className={`rz-panel${isAR ? " rz-panel--ar" : ""}`}>
         {/* ── Header ── */}
         <header className="rz-header">
-          <div className="rz-header__badge" aria-label="RE:JOIN Zone">RE:JOIN</div>
-          <div className="rz-header__info">
-            <h2 className="rz-header__title">
-              Catch Up on <em>{MEETING.title}</em>
-            </h2>
-            <span className="rz-header__meta">
-              {MEETING.date} · You were away from {JIM_SCENARIO.disconnectedAt}
-            </span>
-          </div>
-          <div className="rz-banner" title={JIM_SCENARIO.reason}>
-            <span className="rz-banner__av" style={{ background: JIM.color }}>
-              {JIM.avatar}
-            </span>
-            <span className="rz-banner__name">{JIM.name}</span>
-            <span className="rz-banner__dot" aria-hidden="true" />
-            <span className="rz-banner__status">Reconnected</span>
-          </div>
-          <button
-            className="rz-close"
-            onClick={onClose}
-            type="button"
-            aria-label="Close RE:JOIN Zone"
-          >
-            ✕
-          </button>
-        </header>
+          <div className="rz-header__top">
+            <div className="rz-brand">
+              <div className="rz-brand__mark" aria-hidden="true">
+                <Sparkles size={16} />
+              </div>
+              <div className="rz-brand__copy">
+                <div className="rz-brand__kicker">
+                  <strong>RE:JOIN</strong>
+                  <span>AI MEETING INTELLIGENCE</span>
+                </div>
+                <p className="rz-brand__subtitle">
+                  Your meetings. Your decisions. Never miss a moment.
+                </p>
+              </div>
+            </div>
 
-        {/* ── Stats bar ── */}
-        <div className="rz-stats">
-          <StatCard value={MISSED_EVENTS.length}  label="Events Missed"  color="#00d4ff" />
-          <StatCard value={missedDecisions}        label="Decisions"      color="#a855f7" />
-          <StatCard value={missedDiscussions}      label="Discussions"    color="#4d79ff" />
-          <StatCard value={JIM_TASKS.length}       label="Tasks Assigned" color="#00ff9d" />
-          <StatCard value={`${MISSED_DURATION}m`}  label="Time Away"      color="#ffb800" />
-        </div>
+            <button
+              className="rz-close"
+              onClick={onClose}
+              type="button"
+              aria-label="Close RE:JOIN Zone"
+            >
+              <X size={18} aria-hidden="true" />
+            </button>
+          </div>
 
-        {/* ── Controls ── */}
-        <div className="rz-controls">
-          <SpeedToggle value={speed} onChange={setSpeed} />
-          <nav className="rz-tabs" role="tablist" aria-label="Catch-up sections">
-            {["summary", "topics", "decisions", "tasks", "transcript", "timeline"].map((t) => (
+          <div className="rz-meeting-bar">
+            <div className="rz-meeting-bar__main">
+              <span className="rz-status-pill">
+                <CircleDot size={11} aria-hidden="true" />
+                <span>{formatMeetingStatus(MEETING?.status)}</span>
+              </span>
+              <h2 className="rz-meeting-title">
+                {MEETING?.title || "Meeting Intelligence"}
+              </h2>
+            </div>
+
+            {(MEETING?.date || MEETING?.duration) && (
+              <div className="rz-meeting-meta">
+                {MEETING?.date && (
+                  <span className="rz-meeting-meta__item">
+                    <Calendar size={12} aria-hidden="true" />
+                    <span>{MEETING.date}</span>
+                  </span>
+                )}
+                {typeof MEETING?.duration === "number" && (
+                  <span className="rz-meeting-meta__item">
+                    <Clock size={12} aria-hidden="true" />
+                    <span>
+                      {MEETING.duration} min
+                      {MISSED_DURATION !== null ? ` (${MISSED_DURATION} min missed)` : ""}
+                    </span>
+                  </span>
+                )}
+              </div>
+            )}
+          </div>
+
+          <div className="rz-nav-pills" role="tablist" aria-label="Dashboard sections">
+            {[
+              { id: "all", label: "Overview" },
+              { id: "summary", label: "Summary" },
+              { id: "decisions", label: `Decisions (${missedDecisionsCount})` },
+              { id: "actions", label: `Actions (${MEETING?.tasks?.length || 0})` },
+              { id: "timeline", label: "Timeline" },
+              { id: "transcript", label: "Transcript" },
+              { id: "ask", label: "Ask AI" },
+            ].map((item) => (
               <button
-                key={t}
-                className={`rz-tab${tab === t ? " rz-tab--active" : ""}`}
-                onClick={() => setTab(t)}
-                role="tab"
-                aria-selected={tab === t}
+                key={item.id}
                 type="button"
+                role="tab"
+                aria-selected={section === item.id}
+                className={`rz-nav-pill${section === item.id ? " is-active" : ""}`}
+                onClick={() => setSection(item.id)}
               >
-                {t.charAt(0).toUpperCase() + t.slice(1)}
+                {item.label}
               </button>
             ))}
-          </nav>
-        </div>
+          </div>
+        </header>
 
-        {/* ── Body ── */}
+        {/* ── Scrollable Dashboard Body ── */}
         <div className="rz-body">
-          {tab === "summary"    && <SummaryTab    speed={speed} />}
-          {tab === "topics"     && <TopicsTab     />}
-          {tab === "decisions"  && <DecisionsTab  />}
-          {tab === "tasks"      && <TasksTab      />}
-          {tab === "transcript" && <TranscriptTab />}
-          {tab === "timeline"   && <TimelineTab   />}
-        </div>
-
-        {/* ── Ask AI ── */}
-        <AskAISection />
-
-        {/* ── REJOIN button ── */}
-        <div className="rz-rejoin-wrap">
-          <button
-            className="rz-rejoin-btn"
-            type="button"
-            onClick={() => { onReturn?.(); onClose(); }}
-          >
-            <span className="rz-rejoin-btn__icon" aria-hidden="true">▶</span>
-            REJOIN THE WORKSPACE
-          </button>
+          {(section === "all" || section === "summary") && (
+            <SummarySection speed={speed} onSpeedChange={setSpeed} />
+          )}
+          {(section === "all" || section === "decisions") && <DecisionsSection />}
+          {(section === "all" || section === "actions") && <ActionItemsSection />}
+          {(section === "all" || section === "timeline") && <TimelineSection />}
+          {section === "transcript" && <TranscriptSection />}
+          {(section === "all" || section === "ask") && <AskAISection />}
         </div>
 
         {/* ── Footer ── */}
         <footer className="rz-footer">
-          <span className="rz-footer__ai">◈ AI-generated summary from meeting transcript</span>
-          <span className="rz-footer__sep">·</span>
-          <span>{MEETING.location}</span>
+          <button
+            className="rz-rejoin-btn"
+            type="button"
+            onClick={() => {
+              onReturn?.();
+              onClose?.();
+            }}
+          >
+            <span>Rejoin Workspace</span>
+            <ArrowRight size={15} aria-hidden="true" />
+          </button>
         </footer>
       </div>
     </div>

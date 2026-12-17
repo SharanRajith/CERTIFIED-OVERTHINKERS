@@ -152,6 +152,9 @@
 .ar-panel-host {
   position: fixed; inset: 0; z-index: 1200; pointer-events: auto;
 }
+.ar-panel-host--docked {
+  bottom: max(186px, calc(env(safe-area-inset-bottom) + 174px));
+}
 .ar-panel-host .mw-overlay,
 .ar-panel-host .rec-overlay,
 .ar-panel-host .rz-overlay,
@@ -159,9 +162,16 @@
 .ar-panel-host .ds-overlay {
   padding: max(10px, env(safe-area-inset-top)) 10px max(10px, env(safe-area-inset-bottom));
 }
+.ar-panel-host--docked .rz-overlay--ar {
+  position: absolute;
+  inset: 0;
+  padding: max(10px, env(safe-area-inset-top)) 10px 8px;
+}
+.ar-panel-host--docked .rz-panel--ar {
+  max-height: 100%;
+}
 .ar-panel-host .mw-panel,
 .ar-panel-host .rec-panel,
-.ar-panel-host .rz-panel,
 .ar-panel-host .cm-panel,
 .ar-panel-host .ds-panel {
   max-height: 92dvh;

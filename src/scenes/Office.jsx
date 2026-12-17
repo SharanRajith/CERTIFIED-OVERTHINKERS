@@ -21,8 +21,15 @@
  *   children                    rendered inside the office group (e.g. player, NPCs).
  *
  * INTEGRATION DATA (named exports, WORLD coordinates in metres, y up, floor at y = 0):
- *   INTERACTION_IDS       { RECEPTIONIST, CONFERENCE_ROOM, MEMORY_WALL, REJOIN_ZONE }
- *   INTERACTION_POINTS    { [id]: { id, room, position:[x,y,z], approach:[x,y,z], radius, description } }
+ *   INTERACTION_IDS       Checkpoint 2: RECEPTIONIST_DESK, PROJECT_MANAGER_DESK, HR_DESK, TECH_DESK,
+ *                         CONFERENCE_ROOM, REJOIN_ZONE · additional: MEMORY_WALL
+ *                         · deprecated alias: RECEPTIONIST (= 'receptionist-desk')
+ *   CHECKPOINT2_INTERACTION_IDS  the six required IDs
+ *   LEGACY_INTERACTION_ALIASES / resolveInteractionId(id)   'receptionist' → 'receptionist-desk'
+ *   INTERACTION_POINTS    { [id]: { id, label, room, position:[x,y,z], approach:[x,y,z], radius,
+ *                           description, legacyIds } }  (7 points: the six IDs + memory-wall)
+ *                         position = where the NPC / feature is; approach = where the player stands
+ *                         (outside all colliders); radius = trigger distance from approach.
  *   ROOMS                 { reception, workspace, conference, manager, break } → { id, label, bounds, center, size }
  *   WALL_COLLIDERS        [{ id, type:'wall', min:[x,z], max:[x,z] }]
  *   FURNITURE_COLLIDERS   [{ id, type:'furniture', room, min:[x,z], max:[x,z] }]
@@ -30,7 +37,7 @@
  *   OPENINGS              door / passage gaps
  *   OFFICE_BOUNDS, WALL_HEIGHT, SPAWN_POINT, SPAWN_YAW
  *   getRoomAt(x, z)               → room object or null
- *   getInteractionPoint(id)       → INTERACTION_POINTS[id]
+ *   getInteractionPoint(id)       → INTERACTION_POINTS[id] (legacy IDs accepted)
  *   getNearbyInteraction(x, z)    → closest interaction whose radius contains (x,z), or null
  *   collides(x, z, radius = 0.3)  → true if a circle at (x,z) overlaps any collider
  *
@@ -49,11 +56,36 @@ import { Cyl, MAT } from '../components/Furniture'
 export { ROOMS, WALL_COLLIDERS, OPENINGS, OFFICE_BOUNDS, WALL_HEIGHT }
 
 export const INTERACTION_IDS = Object.freeze({
-  RECEPTIONIST: 'receptionist',
+  // Checkpoint 2 (required)
+  RECEPTIONIST_DESK: 'receptionist-desk',
+  PROJECT_MANAGER_DESK: 'project-manager-desk',
+  HR_DESK: 'hr-desk',
+  TECH_DESK: 'tech-desk',
   CONFERENCE_ROOM: 'conference-room',
-  MEMORY_WALL: 'memory-wall',
   REJOIN_ZONE: 'rejoin-zone',
+  // additional
+  MEMORY_WALL: 'memory-wall',
+  /** @deprecated Checkpoint 1 key, kept so existing `INTERACTION_IDS.RECEPTIONIST` lookups keep working. */
+  RECEPTIONIST: 'receptionist-desk',
 })
+
+/** The six interaction IDs required by Checkpoint 2, in display order. */
+export const CHECKPOINT2_INTERACTION_IDS = Object.freeze([
+  'receptionist-desk',
+  'project-manager-desk',
+  'hr-desk',
+  'tech-desk',
+  'conference-room',
+  'rejoin-zone',
+])
+
+/** Old ID → current ID. getInteractionPoint() accepts either. */
+export const LEGACY_INTERACTION_ALIASES = Object.freeze({ receptionist: 'receptionist-desk' })
+
+/** Maps a legacy ID (e.g. 'receptionist') to its current ID; other IDs pass through unchanged. */
+export function resolveInteractionId(id) {
+  return LEGACY_INTERACTION_ALIASES[id] || id
+}
 
 const toWorld = (roomKey, [x, y, z]) => {
   const [cx, , cz] = ROOMS[roomKey].center
@@ -66,11 +98,13 @@ export const INTERACTION_POINTS = Object.freeze(
       id,
       {
         id,
+        label: a.label,
         room: ROOMS[a.room].id,
         position: toWorld(a.room, a.local),
         approach: toWorld(a.room, a.approach),
         radius: a.radius,
         description: a.description,
+        legacyIds: a.legacyIds || [],
       },
     ]),
   ),
@@ -101,8 +135,9 @@ export function getRoomAt(x, z) {
   )
 }
 
+/** Accepts current IDs and legacy aliases (getInteractionPoint('receptionist') → receptionist-desk). */
 export function getInteractionPoint(id) {
-  return INTERACTION_POINTS[id] || null
+  return INTERACTION_POINTS[resolveInteractionId(id)] || null
 }
 
 export function getNearbyInteraction(x, z) {
@@ -136,7 +171,7 @@ function InteractionAnchors({ showMarkers }) {
           key={p.id}
           name={p.id}
           position={p.position}
-          userData={{ interactionId: p.id, type: 'interaction', radius: p.radius, room: p.room }}
+          userData={{ interactionId: p.id, type: 'interaction', radius: p.radius, room: p.room, label: p.label, legacyIds: p.legacyIds }}
         >
           {showMarkers && (
             <Cyl position={[0, 0.03 - p.position[1], 0]} size={[0.5, 0.02, 0.5]} material={MAT.marker} shadow={false} />

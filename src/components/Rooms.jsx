@@ -17,7 +17,7 @@
 import {
   MAT, GEO, Box, Cyl, Sign, LogoSign,
   ReceptionDesk, Computer, Phone, Mug, OfficeChair, Chair, Sofa, CoffeeTable, Plant, TrashBin,
-  WallClock, Picture, DeskPod, Workstation, Cabinet, Copier, PaperBoxes, WaterCooler,
+  WallClock, Picture, DeskPod, deskPodSeat, Workstation, WORKSTATION_CHAIR_OFFSET, Cabinet, Copier, PaperBoxes, WaterCooler,
   MeetingTable, Whiteboard, ProjectorScreen, Projector, Bookshelf,
   Counter, CoffeeMachine, Microwave, Fridge, VendingMachine, RoundTable,
 } from './Furniture'
@@ -26,17 +26,81 @@ const HALF_PI = Math.PI / 2
 const DESK_TOP = 0.765
 
 /* ------------------------------------------------------------------ */
+/* Placement constants shared by the furniture AND the interaction     */
+/* anchors, so an anchor always sits on the furniture it describes.    */
+/* ------------------------------------------------------------------ */
+const add = (a, b) => [a[0] + b[0], a[1] + b[1], a[2] + b[2]]
+/** Rotate a local offset by yaw (radians) around +Y, like a <group rotation={[0, yaw, 0]}>. */
+const yawOffset = ([x, y, z], yaw) => [
+  x * Math.cos(yaw) + z * Math.sin(yaw),
+  y,
+  -x * Math.sin(yaw) + z * Math.cos(yaw),
+]
+
+/** Receptionist's chair behind the reception desk (reception-local). */
+const RECEPTION_CHAIR = [0.6, 0, -2.1]
+
+/** Desk pods in the main workspace (workspace-local pod centres). */
+const WORKSPACE_PODS = {
+  nw: [-3, 0, -6], // HR pod
+  ne: [2.5, 0, -6], // IT / tech support pod
+  w: [-3, 0, -0.5], // Sales
+  e: [2.5, 0, -0.5],
+  accounting: [3.4, 0, 4.8],
+}
+/** HR: west desk on the aisle (front) side of the north-west pod. */
+const HR_SEAT = deskPodSeat({ col: 0, row: 'front' })
+/** Tech support: east desk on the aisle (front) side of the north-east pod. */
+const TECH_SEAT = deskPodSeat({ col: 1, row: 'front' })
+
+/** Manager's workstation (manager-cabin-local); the manager sits east of the desk facing -X. */
+const MANAGER_DESK = { position: [0.6, 0, 0.2], yaw: HALF_PI, width: 2.0 }
+const MANAGER_CHAIR = add(MANAGER_DESK.position, yawOffset([0, 0, WORKSTATION_CHAIR_OFFSET], MANAGER_DESK.yaw))
+/** Visitor side of the manager's desk (between the two visitor chairs, 1.5 m in front of the desk). */
+const MANAGER_VISITOR_SPOT = add(MANAGER_DESK.position, yawOffset([0, 0, -1.5], MANAGER_DESK.yaw))
+
+/* ------------------------------------------------------------------ */
 /* Interaction anchors (stable IDs used by Members 2, 3 and 4)         */
+/* local = where the person / feature is; approach = where the player  */
+/* stands (always outside every collider); radius = trigger distance   */
+/* measured from `approach`. Detection is separate from collision.     */
 /* ------------------------------------------------------------------ */
 export const INTERACTION_ANCHORS = {
-  receptionist: {
+  'receptionist-desk': {
     room: 'reception',
-    local: [0.6, 0, -2.1], // receptionist's chair behind the reception desk
+    label: 'Reception Desk',
+    legacyIds: ['receptionist'],
+    local: RECEPTION_CHAIR, // receptionist's chair behind the reception desk
     approach: [0.6, 0, 0.3], // where a visitor stands, in front of the counter
     radius: 2.2,
     description: 'Receptionist seat behind the reception desk (place the AI receptionist NPC here, facing +Z).',
   },
+  'project-manager-desk': {
+    room: 'manager',
+    label: 'Project Manager Desk',
+    local: MANAGER_CHAIR, // manager's chair behind the desk, facing -X (toward the glass wall)
+    approach: MANAGER_VISITOR_SPOT, // visitor side, between the two visitor chairs
+    radius: 2.0,
+    description: "Project manager's desk in the manager cabin (NPC seat faces -X; visitors stand on the west side).",
+  },
+  'hr-desk': {
+    room: 'workspace',
+    label: 'HR Desk',
+    local: add(WORKSPACE_PODS.nw, HR_SEAT.chair), // HR workstation chair, facing -Z
+    approach: add(WORKSPACE_PODS.nw, HR_SEAT.aisle), // aisle behind the chair
+    radius: 1.6,
+    description: 'HR workstation: west desk, aisle side of the north-west desk pod (marked "HR").',
+  },
+  'tech-desk': {
+    room: 'workspace',
+    label: 'Tech Support Desk',
+    local: add(WORKSPACE_PODS.ne, TECH_SEAT.chair), // tech workstation chair, facing -Z
+    approach: add(WORKSPACE_PODS.ne, TECH_SEAT.aisle), // aisle behind the chair
+    radius: 1.6,
+    description: 'Tech support workstation: east desk, aisle side of the north-east desk pod (marked "IT SUPPORT").',
+  },
   'conference-room': {
+    label: 'Conference Room',
     room: 'conference',
     local: [0.4, 0, 0], // centre of the conference table
     approach: [3.4, 0, 2.5], // just inside the conference door
@@ -44,6 +108,7 @@ export const INTERACTION_ANCHORS = {
     description: 'Conference room / meeting table.',
   },
   'memory-wall': {
+    label: 'Memory Wall',
     room: 'workspace',
     local: [0, 1.55, -9.86], // centre of the cork board on the north wall
     approach: [0, 0, -8.7],
@@ -51,6 +116,7 @@ export const INTERACTION_ANCHORS = {
     description: 'Memory Wall cork board on the north wall of the main workspace (faces +Z, 4.0 × 1.6 m).',
   },
   'rejoin-zone': {
+    label: 'RE:JOIN Zone',
     room: 'workspace',
     local: [-0.5, 0, 6.5], // centre of the glowing floor pad
     approach: [-0.5, 0, 6.5],
@@ -156,7 +222,7 @@ export function Reception(props) {
       <Mug position={[0.05, DESK_TOP, -1.45]} material={MAT.noteBlue} />
       <Cyl position={[-0.5, 1.23, -0.68]} size={[0.14, 0.14, 0.14]} material={MAT.waterBlue} shadow={false} />
       <Box position={[0.9, 1.185, -0.7]} size={[0.25, 0.01, 0.18]} material={MAT.paper} shadow={false} />
-      <OfficeChair position={[0.6, 0, -2.1]} />
+      <OfficeChair position={RECEPTION_CHAIR} />
       <TrashBin position={[1.7, 0, -2.3]} />
 
       {/* waiting area along the west wall */}
@@ -225,13 +291,16 @@ export function Workspace(props) {
   return (
     <group name="room:workspace" userData={{ roomId: 'workspace' }} {...props}>
       {/* desk pods (2×2 workstations each, with cubicle partitions) */}
-      <DeskPod position={[-3, 0, -6]} seed={0} />
-      <DeskPod position={[2.5, 0, -6]} seed={1} />
-      <DeskPod position={[-3, 0, -0.5]} seed={2} />
-      <DeskPod position={[2.5, 0, -0.5]} seed={3} />
-      <DeskPod position={[3.4, 0, 4.8]} seed={4} />
+      <DeskPod position={WORKSPACE_PODS.nw} seed={0} />
+      <DeskPod position={WORKSPACE_PODS.ne} seed={1} />
+      <DeskPod position={WORKSPACE_PODS.w} seed={2} />
+      <DeskPod position={WORKSPACE_PODS.e} seed={3} />
+      <DeskPod position={WORKSPACE_PODS.accounting} seed={4} />
       <Sign text="ACCOUNTING" size={[1.0, 0.22]} position={[3.4, 1.42, 4.84]} fg="#1f3a68" bg="#e8e2d2" />
       <Sign text="SALES" size={[0.8, 0.22]} position={[-3, 1.42, -0.46]} fg="#1f3a68" bg="#e8e2d2" />
+      {/* desk labels for the HR and tech-support workstations (interaction IDs hr-desk / tech-desk) */}
+      <Sign text="HR" size={[0.5, 0.22]} position={[WORKSPACE_PODS.nw[0] + HR_SEAT.desk[0], 1.42, WORKSPACE_PODS.nw[2] + 0.04]} fg="#ffffff" bg="#7a2e5a" />
+      <Sign text="IT SUPPORT" size={[0.9, 0.22]} position={[WORKSPACE_PODS.ne[0] + TECH_SEAT.desk[0], 1.42, WORKSPACE_PODS.ne[2] + 0.04]} fg="#ffffff" bg="#1f4f9c" />
 
       {/* Memory Wall on the north wall */}
       <MemoryWallBoard position={[0, 0, -9.925]} />
@@ -312,7 +381,7 @@ export function ManagerCabin(props) {
   return (
     <group name="room:manager-cabin" userData={{ roomId: 'manager-cabin' }} {...props}>
       {/* manager sits east of the desk looking out through the glass wall at the bullpen */}
-      <Workstation position={[0.6, 0, 0.2]} rotation={[0, HALF_PI, 0]} deskWidth={2.0} chairMaterial={MAT.leather} clutter={1} />
+      <Workstation position={MANAGER_DESK.position} rotation={[0, MANAGER_DESK.yaw, 0]} deskWidth={MANAGER_DESK.width} chairMaterial={MAT.leather} clutter={1} />
       <Mug position={[0.45, DESK_TOP, -0.5]} material={MAT.red} />
       <Sign text="REGIONAL MANAGER" size={[0.5, 0.1]} position={[0.24, 0.82, 0.75]} rotation={[0, -HALF_PI, 0]} fg="#ffffff" bg="#1c1d20" />
       <Chair position={[-0.6, 0, -0.3]} rotation={[0, HALF_PI, 0]} />

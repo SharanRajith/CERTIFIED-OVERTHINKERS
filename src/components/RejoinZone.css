@@ -780,3 +780,296 @@
 
   .rz-person__role { display: none; }
 }
+
+/* ─── Panel height override (accommodates Ask AI + REJOIN) */
+.rz-panel { height: min(900px, 96vh); }
+
+@media (max-width: 700px) {
+  .rz-panel { height: 96dvh; }
+}
+
+/* ─── Jim persona banner ─────────────────────────────── */
+.rz-banner {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 10px 4px 4px;
+  background: rgba(107,203,119,0.08);
+  border: 1px solid rgba(107,203,119,0.25);
+  border-radius: 20px;
+  flex-shrink: 0;
+}
+
+.rz-banner__av {
+  width: 22px; height: 22px;
+  border-radius: 50%;
+  color: #0d1a0f;
+  font-size: 7px; font-weight: 800;
+  display: flex; align-items: center; justify-content: center;
+}
+
+.rz-banner__name {
+  font-size: 11px;
+  font-weight: 700;
+  color: #6bcb77;
+}
+
+.rz-banner__dot {
+  width: 6px; height: 6px;
+  border-radius: 50%;
+  background: var(--rz-green);
+  box-shadow: 0 0 6px var(--rz-green);
+  animation: rz-banner-pulse 2s ease-in-out infinite;
+}
+
+.rz-banner__status {
+  font-size: 10px;
+  color: #6bcb77;
+  opacity: 0.75;
+}
+
+@keyframes rz-banner-pulse {
+  0%,100% { opacity: 1; }
+  50%      { opacity: 0.4; }
+}
+
+/* ─── Person "you" highlight ─────────────────────────── */
+.rz-person--you {
+  outline: 1px solid color-mix(in srgb, var(--pc) 50%, transparent);
+  outline-offset: 1px;
+}
+
+/* ─── Ask AI section ─────────────────────────────────── */
+.rz-ask {
+  border-top: 1px solid var(--rz-border);
+  flex-shrink: 0;
+  display: flex;
+  flex-direction: column;
+  background: rgba(0,212,255,0.018);
+}
+
+.rz-ask__header {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 20px;
+  border-bottom: 1px solid var(--rz-border);
+}
+
+.rz-ask__icon {
+  color: var(--rz-cyan);
+  font-size: 12px;
+  opacity: 0.75;
+}
+
+.rz-ask__title {
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--rz-cyan);
+  opacity: 0.8;
+}
+
+.rz-ask__msgs {
+  max-height: 160px;
+  overflow-y: auto;
+  padding: 10px 20px 6px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(0,212,255,0.3) transparent;
+
+  &::-webkit-scrollbar       { width: 3px; }
+  &::-webkit-scrollbar-track { background: transparent; }
+  &::-webkit-scrollbar-thumb { background: rgba(0,212,255,0.3); border-radius: 2px; }
+}
+
+.rz-ask-msg { display: flex; }
+
+.rz-ask-msg--user { justify-content: flex-end; }
+.rz-ask-msg--ai   { justify-content: flex-start; }
+
+.rz-ask-bubble {
+  max-width: 86%;
+  margin: 0;
+  font-size: 12.5px;
+  line-height: 1.6;
+  padding: 8px 12px;
+  border-radius: 10px;
+  white-space: pre-wrap;
+  word-break: break-word;
+
+  .rz-ask-msg--user & {
+    background: rgba(77,121,255,0.15);
+    border: 1px solid rgba(77,121,255,0.3);
+    border-bottom-right-radius: 3px;
+    color: #c7d7ff;
+  }
+
+  .rz-ask-msg--ai & {
+    background: rgba(0,212,255,0.07);
+    border: 1px solid rgba(0,212,255,0.16);
+    border-bottom-left-radius: 3px;
+    color: var(--rz-text);
+  }
+}
+
+.rz-ask-typing {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 10px 14px;
+  background: rgba(0,212,255,0.06);
+  border: 1px solid rgba(0,212,255,0.14);
+  border-radius: 10px;
+  border-bottom-left-radius: 3px;
+}
+
+.rz-dot {
+  width: 6px; height: 6px;
+  border-radius: 50%;
+  background: var(--rz-cyan);
+  opacity: 0.5;
+  animation: rz-bounce 1.2s ease-in-out infinite;
+
+  &:nth-child(2) { animation-delay: 0.2s; }
+  &:nth-child(3) { animation-delay: 0.4s; }
+}
+
+@keyframes rz-bounce {
+  0%,80%,100% { transform: scale(0.7); opacity: 0.4; }
+  40%          { transform: scale(1);   opacity: 1;   }
+}
+
+.rz-ask__suggs {
+  display: flex;
+  gap: 6px;
+  padding: 8px 20px 6px;
+  overflow-x: auto;
+  flex-wrap: nowrap;
+  scrollbar-width: none;
+
+  &::-webkit-scrollbar { display: none; }
+}
+
+.rz-ask-chip {
+  flex-shrink: 0;
+  padding: 4px 11px;
+  border-radius: 20px;
+  border: 1px solid var(--rz-border);
+  background: rgba(255,255,255,0.03);
+  color: var(--rz-dim);
+  font-size: 11px;
+  font-family: var(--rz-sans);
+  cursor: pointer;
+  white-space: nowrap;
+  transition: all 0.18s;
+
+  &:hover {
+    border-color: var(--rz-border-hi);
+    color: var(--rz-cyan);
+    background: rgba(0,212,255,0.07);
+  }
+}
+
+.rz-ask__form {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 20px 10px;
+}
+
+.rz-ask__input {
+  flex: 1;
+  background: rgba(255,255,255,0.04);
+  border: 1px solid var(--rz-border);
+  border-radius: 20px;
+  color: var(--rz-text);
+  font-size: 12.5px;
+  font-family: var(--rz-sans);
+  padding: 7px 14px;
+  outline: none;
+  transition: border-color 0.2s, box-shadow 0.2s;
+
+  &::placeholder { color: var(--rz-muted); }
+
+  &:focus {
+    border-color: var(--rz-border-hi);
+    box-shadow: 0 0 0 2px rgba(0,212,255,0.1);
+  }
+}
+
+.rz-ask__send {
+  width: 32px; height: 32px;
+  border-radius: 50%;
+  background: rgba(0,212,255,0.12);
+  border: 1.5px solid rgba(0,212,255,0.4);
+  color: var(--rz-cyan);
+  font-size: 14px;
+  cursor: pointer;
+  display: flex; align-items: center; justify-content: center;
+  flex-shrink: 0;
+  transition: all 0.2s;
+  line-height: 1;
+
+  &:hover:not(:disabled) {
+    background: rgba(0,212,255,0.24);
+    box-shadow: 0 0 10px rgba(0,212,255,0.35);
+  }
+
+  &:disabled { opacity: 0.3; cursor: not-allowed; }
+}
+
+/* ─── REJOIN button ──────────────────────────────────── */
+.rz-rejoin-wrap {
+  padding: 10px 20px;
+  border-top: 1px solid var(--rz-border);
+  flex-shrink: 0;
+}
+
+.rz-rejoin-btn {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  padding: 11px 24px;
+  background: rgba(0,212,255,0.11);
+  border: 1.5px solid rgba(0,212,255,0.5);
+  border-radius: var(--rz-r-sm);
+  color: var(--rz-cyan);
+  font-size: 13px;
+  font-weight: 800;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  font-family: var(--rz-sans);
+  cursor: pointer;
+  transition: all 0.22s;
+  animation: rz-rejoin-glow 2.5s ease-in-out infinite;
+
+  &:hover {
+    background: rgba(0,212,255,0.22);
+    box-shadow: 0 0 28px rgba(0,212,255,0.4), 0 0 10px rgba(0,212,255,0.2) inset;
+    transform: translateY(-2px);
+    animation: none;
+  }
+
+  &:active { transform: translateY(0); box-shadow: none; }
+}
+
+@keyframes rz-rejoin-glow {
+  0%,100% { box-shadow: 0 0 10px rgba(0,212,255,0.18); }
+  50%      { box-shadow: 0 0 22px rgba(0,212,255,0.38), 0 0 8px rgba(0,212,255,0.15) inset; }
+}
+
+.rz-rejoin-btn__icon {
+  font-size: 10px;
+  animation: rz-rejoin-pulse 1.5s ease-in-out infinite;
+}
+
+@keyframes rz-rejoin-pulse {
+  0%,100% { opacity: 1; transform: scale(1); }
+  50%      { opacity: 0.6; transform: scale(0.85); }
+}

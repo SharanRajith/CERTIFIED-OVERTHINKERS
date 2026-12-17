@@ -1,20 +1,13 @@
 /**
  * Controls.jsx — Input & camera orbit state for RE:JOIN AI (Member 2).
  *
- * USAGE (Member 4 — in App.jsx):
- *   const { keysRef, cameraStateRef, isDragging, bindPointerHandlers, resetCamera } = useControls({
- *     disabled: Boolean(activePanel),
- *     onInteract: () => nearest && setActivePanel(nearest.id),
- *     onEscape: () => setActivePanel(null),
- *   })
- *
  * Supports:
  * - WASD / Arrow keys: camera-relative movement
  * - Shift: sprint
  * - Pointer drag on canvas + Q/R keys: camera yaw/pitch rotation
  * - Mouse wheel: camera zoom
- * - E: interact with nearby object (debounced, ignores typing in inputs)
- * - Escape: close active panel
+ * - E: interact with nearby object (repeat-guarded & cooldown-debounced, ignores input fields)
+ * - Escape: close active panel (preserves player position and camera orbit state)
  */
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { SPAWN_YAW } from '../scenes/Office'
@@ -41,6 +34,7 @@ export function useControls({
   disabled = false,
   onInteract,
   onEscape,
+  interactCooldownMs = 220,
   initialYaw = SPAWN_YAW + Math.PI, // behind spawn facing north (-Z)
   initialPitch = 0.45,
   initialDistance = 6.2,
@@ -64,6 +58,7 @@ export function useControls({
     lastPointerY: 0,
   })
 
+  const lastInteractAtRef = useRef(0)
   const [isDragging, setIsDragging] = useState(false)
 
   const resetKeys = useCallback(() => {
@@ -72,16 +67,26 @@ export function useControls({
     })
   }, [])
 
+  const stopDragging = useCallback(() => {
+    if (cameraStateRef.current.isDragging) {
+      cameraStateRef.current.isDragging = false
+      setIsDragging(false)
+    }
+  }, [])
+
   useEffect(() => {
-    if (disabled) resetKeys()
-  }, [disabled, resetKeys])
+    if (disabled) {
+      resetKeys()
+      stopDragging()
+    }
+  }, [disabled, resetKeys, stopDragging])
 
   useEffect(() => {
     const onKeyDown = (event) => {
       if (isTypingTarget(event.target)) return
 
       if (KEY_BINDINGS.close.includes(event.code)) {
-        if (onEscape) onEscape()
+        if (!event.repeat && onEscape) onEscape()
         return
       }
 
@@ -89,6 +94,9 @@ export function useControls({
 
       if (KEY_BINDINGS.interact.includes(event.code)) {
         if (!event.repeat && onInteract) {
+          const now = performance.now()
+          if (now - lastInteractAtRef.current < interactCooldownMs) return
+          lastInteractAtRef.current = now
           event.preventDefault()
           onInteract()
         }
@@ -114,16 +122,23 @@ export function useControls({
       if (KEY_BINDINGS.rotateRight.includes(event.code)) keysRef.current.rotateRight = false
     }
 
+    const onWindowBlur = () => {
+      resetKeys()
+      stopDragging()
+    }
+
     window.addEventListener('keydown', onKeyDown)
     window.addEventListener('keyup', onKeyUp)
-    window.addEventListener('blur', resetKeys)
+    window.addEventListener('pointerup', stopDragging)
+    window.addEventListener('blur', onWindowBlur)
 
     return () => {
       window.removeEventListener('keydown', onKeyDown)
       window.removeEventListener('keyup', onKeyUp)
-      window.removeEventListener('blur', resetKeys)
+      window.removeEventListener('pointerup', stopDragging)
+      window.removeEventListener('blur', onWindowBlur)
     }
-  }, [disabled, onInteract, onEscape, resetKeys])
+  }, [disabled, interactCooldownMs, onInteract, onEscape, resetKeys, stopDragging])
 
   const bindPointerHandlers = useCallback(
     () => ({
@@ -147,14 +162,8 @@ export function useControls({
           Math.min(1.18, cameraStateRef.current.pitch + dy * 0.0055),
         )
       },
-      onPointerUp: () => {
-        cameraStateRef.current.isDragging = false
-        setIsDragging(false)
-      },
-      onPointerLeave: () => {
-        cameraStateRef.current.isDragging = false
-        setIsDragging(false)
-      },
+      onPointerUp: stopDragging,
+      onPointerLeave: stopDragging,
       onWheel: (e) => {
         if (disabled) return
         cameraStateRef.current.distance = Math.max(
@@ -163,7 +172,7 @@ export function useControls({
         )
       },
     }),
-    [disabled],
+    [disabled, stopDragging],
   )
 
   const resetCamera = useCallback(() => {

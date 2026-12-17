@@ -1,65 +1,125 @@
 /**
- * Interaction.jsx — Proximity detection & 'Press E to interact' prompt (Member 2).
+ * Interaction.jsx — Central Interaction Registry, Proximity Detection &
+ * 'Press E to interact' prompt (Member 2).
  *
- * Wired directly to Member 1's INTERACTION_POINTS and INTERACTION_IDS:
- *   - 'receptionist'
+ * Reads coordinates strictly from Member 1's INTERACTION_POINTS (no invented coordinates).
+ * Prepared with metadata for Checkpoint 2 stable IDs:
+ *   - 'receptionist-desk' (plus Checkpoint 1 'receptionist' fallback)
+ *   - 'project-manager-desk'
+ *   - 'hr-desk'
+ *   - 'tech-desk'
  *   - 'conference-room'
  *   - 'memory-wall'
  *   - 'rejoin-zone'
- *
- * USAGE (Member 4):
- *   Inside <Canvas>:
- *     <Interaction
- *       playerPositionRef={playerPositionRef}
- *       activeTargetId={nearest?.id ?? null}
- *       onNearestChange={setNearest}
- *     />
- *   Outside <Canvas> (HUD overlay):
- *     <InteractionPrompt
- *       target={nearest}
- *       visible={!activePanel && Boolean(nearest)}
- *       onInteract={(target) => setActivePanel(target.id)}
- *     />
  */
 import { useRef } from 'react'
 import { useFrame } from '@react-three/fiber'
 import { INTERACTION_IDS, INTERACTION_POINTS } from '../scenes/Office'
 
-export const INTERACTION_META = {
+export const STABLE_INTERACTION_IDS = Object.freeze({
+  RECEPTIONIST_DESK: 'receptionist-desk',
+  PROJECT_MANAGER_DESK: 'project-manager-desk',
+  HR_DESK: 'hr-desk',
+  TECH_DESK: 'tech-desk',
+  CONFERENCE_ROOM: 'conference-room',
+  MEMORY_WALL: 'memory-wall',
+  REJOIN_ZONE: 'rejoin-zone',
+})
+
+/**
+ * Central interaction metadata registry used to enrich Member 1's spatial
+ * INTERACTION_POINTS without hard-coding coordinates or AI logic.
+ */
+export const INTERACTION_REGISTRY = Object.freeze({
+  [STABLE_INTERACTION_IDS.RECEPTIONIST_DESK]: {
+    id: STABLE_INTERACTION_IDS.RECEPTIONIST_DESK,
+    label: 'Receptionist Desk',
+    subtitle: 'Branch concierge, visitor check-in & routing',
+    accentColor: '#2563eb',
+  },
+  // Checkpoint 1 compatibility entry until Member 1 & 4 switch ID to 'receptionist-desk'
   [INTERACTION_IDS.RECEPTIONIST]: {
+    id: INTERACTION_IDS.RECEPTIONIST,
     label: 'AI Receptionist',
     subtitle: 'Branch concierge, visitor check-in & routing',
     accentColor: '#2563eb',
   },
-  [INTERACTION_IDS.CONFERENCE_ROOM]: {
+  [STABLE_INTERACTION_IDS.PROJECT_MANAGER_DESK]: {
+    id: STABLE_INTERACTION_IDS.PROJECT_MANAGER_DESK,
+    label: 'Project Manager Desk',
+    subtitle: 'Sprint priorities, blockers & delivery status',
+    accentColor: '#7c3aed',
+  },
+  [STABLE_INTERACTION_IDS.HR_DESK]: {
+    id: STABLE_INTERACTION_IDS.HR_DESK,
+    label: 'HR Desk',
+    subtitle: 'People policies, onboarding & branch support',
+    accentColor: '#db2777',
+  },
+  [STABLE_INTERACTION_IDS.TECH_DESK]: {
+    id: STABLE_INTERACTION_IDS.TECH_DESK,
+    label: 'Tech Desk',
+    subtitle: 'System architecture, tickets & engineering handoffs',
+    accentColor: '#0284c7',
+  },
+  [STABLE_INTERACTION_IDS.CONFERENCE_ROOM]: {
+    id: STABLE_INTERACTION_IDS.CONFERENCE_ROOM,
     label: 'Conference Room',
     subtitle: 'Live meeting briefs, action items & catch-up',
     accentColor: '#0f766e',
   },
-  [INTERACTION_IDS.MEMORY_WALL]: {
+  [STABLE_INTERACTION_IDS.MEMORY_WALL]: {
+    id: STABLE_INTERACTION_IDS.MEMORY_WALL,
     label: 'Memory Wall',
     subtitle: 'Shared branch milestones, decisions & team lore',
     accentColor: '#d97706',
   },
-  [INTERACTION_IDS.REJOIN_ZONE]: {
+  [STABLE_INTERACTION_IDS.REJOIN_ZONE]: {
+    id: STABLE_INTERACTION_IDS.REJOIN_ZONE,
     label: 'RE:JOIN Zone',
     subtitle: 'Personalized re-onboarding & context recovery',
     accentColor: '#19c2b0',
   },
+})
+
+// Backwards-compatible alias for existing imports
+export const INTERACTION_META = INTERACTION_REGISTRY
+
+/**
+ * Builds the standardized interaction event payload sent to frontend callbacks.
+ * @returns {{ id: string, room: string, label: string, position: [number, number, number] }}
+ */
+export function createInteractionEvent(target) {
+  if (!target) return null
+  const meta = INTERACTION_REGISTRY[target.id] || {}
+  const pos = Array.isArray(target.position)
+    ? target.position
+    : Array.isArray(target.approach)
+      ? target.approach
+      : [0, 0, 0]
+
+  return {
+    id: target.id,
+    room: target.room || 'workspace',
+    label: target.label || meta.label || target.id,
+    position: [pos[0], pos[1], pos[2]],
+  }
 }
 
 function normalizeInteractables(source) {
   const list = Array.isArray(source) ? source : Object.values(source || {})
-  return list.map((item) => {
-    const meta = INTERACTION_META[item.id] || {}
-    return {
-      ...item,
-      label: item.label || meta.label || item.id,
-      subtitle: item.subtitle || meta.subtitle || item.description || '',
-      accentColor: item.accentColor || meta.accentColor || '#f0c419',
-      anchor: item.approach || item.position,
-    }
-  })
+  return list
+    .filter((item) => item && (Array.isArray(item.approach) || Array.isArray(item.position)))
+    .map((item) => {
+      const meta = INTERACTION_REGISTRY[item.id] || {}
+      return {
+        ...item,
+        label: item.label || meta.label || item.id,
+        subtitle: item.subtitle || meta.subtitle || item.description || '',
+        accentColor: item.accentColor || meta.accentColor || '#f0c419',
+        anchor: item.approach || item.position,
+      }
+    })
 }
 
 /**
@@ -94,6 +154,7 @@ export default function Interaction({
   playerPositionRef,
   interactables = INTERACTION_POINTS,
   activeTargetId = null,
+  disabled = false,
   onNearestChange,
 }) {
   const lastIdRef = useRef(null)
@@ -102,6 +163,14 @@ export default function Interaction({
 
   useFrame(({ clock }) => {
     if (!playerPositionRef?.current) return
+
+    if (disabled) {
+      if (lastIdRef.current !== null) {
+        lastIdRef.current = null
+        if (onNearestChange) onNearestChange(null)
+      }
+      return
+    }
 
     const nearest = findNearestInteractable(playerPositionRef.current, items)
     const nextId = nearest ? nearest.id : null
@@ -155,16 +224,20 @@ export default function Interaction({
 }
 
 /**
- * Visible 'Press E to interact' prompt overlay with self-contained inline styles
- * so it works out of the box even before Member 4 adds custom HUD CSS.
+ * Visible 'Press E to interact' prompt overlay.
+ * Emits a standardized interaction event { id, room, label, position } via onInteract.
  */
 export function InteractionPrompt({ target, onInteract, visible = true }) {
   if (!visible || !target) return null
 
-  const meta = INTERACTION_META[target.id] || {}
+  const meta = INTERACTION_REGISTRY[target.id] || {}
   const label = target.label || meta.label || target.id
   const subtitle = target.subtitle || meta.subtitle || target.description || ''
   const accentColor = target.accentColor || meta.accentColor || '#38bdf8'
+
+  const handleTrigger = () => {
+    if (onInteract) onInteract(createInteractionEvent(target))
+  }
 
   return (
     <div
@@ -224,7 +297,7 @@ export function InteractionPrompt({ target, onInteract, visible = true }) {
       {onInteract && (
         <button
           type="button"
-          onClick={() => onInteract(target)}
+          onClick={handleTrigger}
           style={{
             padding: '7px 12px',
             borderRadius: '8px',
